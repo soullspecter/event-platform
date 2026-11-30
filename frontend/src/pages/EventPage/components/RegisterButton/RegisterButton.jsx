@@ -7,6 +7,8 @@ export default function RegisterButton({ eventId, registered, onRegistrationChan
     const [error, setError] = useState('');
 
     async function handleClick() {
+        if (busy || registered === null) return;
+
         setBusy(true);
         setError('');
 
@@ -30,7 +32,7 @@ export default function RegisterButton({ eventId, registered, onRegistrationChan
     return (
         <div className="register-button">
             <button type="button" className={`register-button__btn ${registered ? 'register-button__btn--cancel' : ''}`} onClick={handleClick} disabled={busy}>
-                {busy ? '...' : registered ? 'Отменить регистрацию' : 'Зарегистрироваться'}
+                {busy ? 'Обработка...' : registered ? 'Отменить регистрацию' : 'Зарегистрироваться'}
             </button>
 
             {error && <p className="register-button__error">{error}</p>}

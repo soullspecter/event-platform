@@ -326,10 +326,7 @@ def filter_table_columns(src: Path, dst: Path) -> None:
 # 11. Пакетная обработка
 # --------------------------------------------------
 
-def process_column_filter(
-    src_dir: Path,
-    dst_dir: Path,
-) -> None:
+def process_column_filter(src_dir: Path, dst_dir: Path) -> None:
     dst_dir.mkdir(parents=True, exist_ok=True)
 
     files = sorted(src_dir.glob("*.docx"))

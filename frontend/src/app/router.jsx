@@ -12,7 +12,6 @@ import DraftsPage from '../pages/admin/CreateEventPage/Drafts/DraftsPage.jsx';
 import QuestionnairesAdminPage from '../pages/admin/CreateEventPage/ProgramEditor/QuestionnairesEditor/QuestionnairesEditor.jsx';
 
 import QuestionnairesPage from '../pages/QuestionnairesPage/QuestionnairesPage.jsx';
-
 import { authApi } from '../shared/api/auth.api.js';
 
 function AdminRoute({ children }) {

@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Outlet, useMatch } from 'react-router-dom';
 
 import AuthPanel from '../../shared/components/auth/AuthPanel/AuthPanel.jsx';
 import { authApi } from '../../shared/api/auth.api.js';
-import { registrationsApi } from '../../shared/api/eventsApi.js';
 
 import Header from '../components/Header/Header.jsx';
 import SideBar from '../components/SideBar/SideBar.jsx';
@@ -21,43 +20,21 @@ export default function MainLayout() {
 
     const eventMatch = useMatch('/events/:id');
     const matchedEventId = eventMatch?.params.id ?? null;
-
     const eventId = matchedEventId === 'create' ? null : matchedEventId;
 
     const isAdmin = user?.roles?.includes('admin');
 
     const registered = registration.eventId === eventId ? registration.registered : null;
-    useEffect(() => {
-        let active = true;
 
-        if (!user || !eventId) return;
-
-        async function checkRegistration() {
-            try {
-                const data = await registrationsApi.getStatus(eventId);
-
-                if (active) {
-                    setRegistration({
-                        eventId,
-                        registered: Boolean(data?.registered),
-                    });
-                }
-            } catch {
-                if (active) {
-                    setRegistration({
-                        eventId,
-                        registered: false,
-                    });
-                }
-            }
-        }
-
-        checkRegistration();
-
-        return () => {
-            active = false;
-        };
-    }, [eventId, user]);
+    const handleRegistrationChange = useCallback(
+        (value) => {
+            setRegistration({
+                eventId,
+                registered: value,
+            });
+        },
+        [eventId],
+    );
 
     function openAuth() {
         setIsAuthOpen(true);
@@ -82,13 +59,9 @@ export default function MainLayout() {
             <main className="app-layout__main">
                 <Outlet
                     context={{
+                        user,
                         registered,
-                        setRegistered: (value) => {
-                            setRegistration({
-                                eventId,
-                                registered: value,
-                            });
-                        },
+                        setRegistered: handleRegistrationChange,
                     }}
                 />
             </main>

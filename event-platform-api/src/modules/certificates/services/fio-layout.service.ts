@@ -39,10 +39,7 @@ export interface FioLayoutResult {
     layoutType: 'one-line' | 'two-lines' | 'three-lines';
 }
 
-export type TextMeasureFunction = (
-    text: string,
-    fontSize: number,
-) => number;
+export type TextMeasureFunction = (text: string, fontSize: number) => number;
 
 interface FioComponents {
     lastName: string;
@@ -60,46 +57,23 @@ export class FioLayoutService {
      *
      * Внутри отдельных слов переносов нет.
      */
-    calculateFioLayout(
-        fio: FioParts,
-        settings: FioLayoutSettings,
-        measureText: TextMeasureFunction,
-    ): FioLayoutResult {
+    calculateFioLayout(fio: FioParts, settings: FioLayoutSettings, measureText: TextMeasureFunction): FioLayoutResult {
         this.validateInput(fio, settings);
 
         const components = this.normalizeFio(fio);
 
         const componentWidths = {
-            lastName: measureText(
-                components.lastName,
-                settings.preferredFontSize,
-            ),
-            firstName: measureText(
-                components.firstName,
-                settings.preferredFontSize,
-            ),
-            middleName: components.middleName
-                ? measureText(
-                    components.middleName,
-                    settings.preferredFontSize,
-                )
-                : 0,
+            lastName: measureText(components.lastName, settings.preferredFontSize),
+            firstName: measureText(components.firstName, settings.preferredFontSize),
+            middleName: components.middleName ? measureText(components.middleName, settings.preferredFontSize) : 0,
         };
 
-        const longParts = this.detectLongParts(
-            componentWidths,
-            settings.maxWidth,
-            components,
-        );
+        const longParts = this.detectLongParts(componentWidths, settings.maxWidth, components);
 
-        const candidates = this.generateCandidates(
-            components,
-            longParts,
-        );
+        const candidates = this.generateCandidates(components, longParts);
 
         const step = settings.fontSizeStep ?? 0.5;
-        const lineHeightMultiplier =
-            settings.lineHeightMultiplier ?? 1.2;
+        const lineHeightMultiplier = settings.lineHeightMultiplier ?? 1.2;
 
         /**
          * Сначала пробуем максимальный размер шрифта.
@@ -108,31 +82,17 @@ export class FioLayoutService {
          * При одинаковом размере шрифта предпочтение
          * отдаётся варианту с меньшим количеством строк.
          */
-        for (
-            let fontSize = settings.preferredFontSize;
-            fontSize >= settings.minFontSize;
-            fontSize = Math.max(
-                settings.minFontSize,
-                fontSize - step,
-            )
-        ) {
-            const lineHeight =
-                fontSize * lineHeightMultiplier;
+        for (let fontSize = settings.preferredFontSize; fontSize >= settings.minFontSize; fontSize = Math.max(settings.minFontSize, fontSize - step)) {
+            const lineHeight = fontSize * lineHeightMultiplier;
 
             for (const lines of candidates) {
-                const widths = lines.map((line) =>
-                    measureText(line, fontSize),
-                );
+                const widths = lines.map((line) => measureText(line, fontSize));
 
-                const fitsWidth = widths.every(
-                    (width) => width <= settings.maxWidth,
-                );
+                const fitsWidth = widths.every((width) => width <= settings.maxWidth);
 
-                const totalHeight =
-                    lines.length * lineHeight;
+                const totalHeight = lines.length * lineHeight;
 
-                const fitsHeight =
-                    totalHeight <= settings.maxHeight;
+                const fitsHeight = totalHeight <= settings.maxHeight;
 
                 if (fitsWidth && fitsHeight) {
                     return {
@@ -150,10 +110,7 @@ export class FioLayoutService {
             }
         }
 
-        throw new Error(
-            'Не удалось разместить полное ФИО в заданной области. ' +
-            'Увеличьте область ФИО или уменьшите минимальный размер шрифта.',
-        );
+        throw new Error('Не удалось разместить полное ФИО в заданной области. ' + 'Увеличьте область ФИО или уменьшите минимальный размер шрифта.');
     }
 
     /**
@@ -180,15 +137,11 @@ export class FioLayoutService {
         const threshold = maxWidth / 2;
 
         return {
-            lastName:
-                widths.lastName > threshold,
+            lastName: widths.lastName > threshold,
 
-            firstName:
-                widths.firstName > threshold,
+            firstName: widths.firstName > threshold,
 
-            middleName: components.middleName
-                ? widths.middleName > threshold
-                : false,
+            middleName: components.middleName ? widths.middleName > threshold : false,
         };
     }
 
@@ -206,59 +159,30 @@ export class FioLayoutService {
             middleName: boolean;
         },
     ): string[][] {
-        const {
-            lastName,
-            firstName,
-            middleName,
-        } = fio;
+        const { lastName, firstName, middleName } = fio;
 
-        const allParts = [
-            lastName,
-            firstName,
-            middleName,
-        ].filter(Boolean);
+        const allParts = [lastName, firstName, middleName].filter(Boolean);
 
-        const longCount = [
-            longParts.lastName,
-            longParts.firstName,
-            longParts.middleName,
-        ].filter(Boolean).length;
+        const longCount = [longParts.lastName, longParts.firstName, longParts.middleName].filter(Boolean).length;
 
-        const surnameAndName = this.joinParts(
-            lastName,
-            firstName,
-        );
+        const surnameAndName = this.joinParts(lastName, firstName);
 
-        const nameAndMiddleName = this.joinParts(
-            firstName,
-            middleName,
-        );
+        const nameAndMiddleName = this.joinParts(firstName, middleName);
 
-        const surnameAndNameAndMiddle = this.joinParts(
-            lastName,
-            firstName,
-            middleName,
-        );
+        const surnameAndNameAndMiddle = this.joinParts(lastName, firstName, middleName);
 
         const candidates: string[][] = [];
 
         const addCandidate = (lines: string[]) => {
-            const normalized = lines
-                .map((line) => line.trim())
-                .filter(Boolean);
+            const normalized = lines.map((line) => line.trim()).filter(Boolean);
 
-            if (
-                normalized.length === 0 ||
-                normalized.length > 3
-            ) {
+            if (normalized.length === 0 || normalized.length > 3) {
                 return;
             }
 
             const key = normalized.join('|');
 
-            const alreadyExists = candidates.some(
-                (candidate) => candidate.join('|') === key,
-            );
+            const alreadyExists = candidates.some((candidate) => candidate.join('|') === key);
 
             if (!alreadyExists) {
                 candidates.push(normalized);
@@ -276,21 +200,11 @@ export class FioLayoutService {
              * Если вся строка не помещается,
              * пробуем разделить её на две строки.
              */
-            addCandidate([
-                lastName,
-                nameAndMiddleName,
-            ]);
+            addCandidate([lastName, nameAndMiddleName]);
 
-            addCandidate([
-                surnameAndName,
-                middleName,
-            ]);
+            addCandidate([surnameAndName, middleName]);
 
-            addCandidate([
-                lastName,
-                firstName,
-                middleName,
-            ]);
+            addCandidate([lastName, firstName, middleName]);
 
             return candidates;
         }
@@ -301,20 +215,10 @@ export class FioLayoutService {
          * Фамилия
          * Имя Отчество
          */
-        if (
-            longCount === 1 &&
-            longParts.lastName
-        ) {
-            addCandidate([
-                lastName,
-                nameAndMiddleName,
-            ]);
+        if (longCount === 1 && longParts.lastName) {
+            addCandidate([lastName, nameAndMiddleName]);
 
-            addCandidate([
-                lastName,
-                firstName,
-                middleName,
-            ]);
+            addCandidate([lastName, firstName, middleName]);
 
             return candidates;
         }
@@ -328,15 +232,8 @@ export class FioLayoutService {
          *
          * Имя не разрываем и не переставляем.
          */
-        if (
-            longCount === 1 &&
-            longParts.firstName
-        ) {
-            addCandidate([
-                lastName,
-                firstName,
-                middleName,
-            ]);
+        if (longCount === 1 && longParts.firstName) {
+            addCandidate([lastName, firstName, middleName]);
 
             return candidates;
         }
@@ -347,20 +244,10 @@ export class FioLayoutService {
          * Фамилия Имя
          * Отчество
          */
-        if (
-            longCount === 1 &&
-            longParts.middleName
-        ) {
-            addCandidate([
-                surnameAndName,
-                middleName,
-            ]);
+        if (longCount === 1 && longParts.middleName) {
+            addCandidate([surnameAndName, middleName]);
 
-            addCandidate([
-                lastName,
-                firstName,
-                middleName,
-            ]);
+            addCandidate([lastName, firstName, middleName]);
 
             return candidates;
         }
@@ -373,11 +260,7 @@ export class FioLayoutService {
          * Отчество
          */
         if (longCount >= 2) {
-            addCandidate([
-                lastName,
-                firstName,
-                middleName,
-            ]);
+            addCandidate([lastName, firstName, middleName]);
 
             return candidates;
         }
@@ -393,9 +276,7 @@ export class FioLayoutService {
         const middleName = fio.middleName?.trim() ?? '';
 
         if (!lastName || !firstName) {
-            throw new Error(
-                'Для формирования сертификата необходимы фамилия и имя.',
-            );
+            throw new Error('Для формирования сертификата необходимы фамилия и имя.');
         }
 
         return {
@@ -412,9 +293,7 @@ export class FioLayoutService {
             .join(' ');
     }
 
-    private getLayoutType(
-        lineCount: number,
-    ): FioLayoutResult['layoutType'] {
+    private getLayoutType(lineCount: number): FioLayoutResult['layoutType'] {
         if (lineCount === 1) {
             return 'one-line';
         }
@@ -426,47 +305,28 @@ export class FioLayoutService {
         return 'three-lines';
     }
 
-    private validateInput(
-        fio: FioParts,
-        settings: FioLayoutSettings,
-    ): void {
+    private validateInput(fio: FioParts, settings: FioLayoutSettings): void {
         if (!fio) {
             throw new Error('Не передано ФИО участника.');
         }
 
-        if (
-            !Number.isFinite(settings.maxWidth) ||
-            settings.maxWidth <= 0
-        ) {
+        if (!Number.isFinite(settings.maxWidth) || settings.maxWidth <= 0) {
             throw new Error('Некорректная ширина области ФИО.');
         }
 
-        if (
-            !Number.isFinite(settings.maxHeight) ||
-            settings.maxHeight <= 0
-        ) {
+        if (!Number.isFinite(settings.maxHeight) || settings.maxHeight <= 0) {
             throw new Error('Некорректная высота области ФИО.');
         }
 
-        if (
-            !Number.isFinite(settings.preferredFontSize) ||
-            settings.preferredFontSize <= 0
-        ) {
+        if (!Number.isFinite(settings.preferredFontSize) || settings.preferredFontSize <= 0) {
             throw new Error('Некорректный размер шрифта.');
         }
 
-        if (
-            !Number.isFinite(settings.minFontSize) ||
-            settings.minFontSize <= 0 ||
-            settings.minFontSize > settings.preferredFontSize
-        ) {
+        if (!Number.isFinite(settings.minFontSize) || settings.minFontSize <= 0 || settings.minFontSize > settings.preferredFontSize) {
             throw new Error('Некорректный минимальный размер шрифта.');
         }
 
-        if (
-            settings.fontSizeStep !== undefined &&
-            settings.fontSizeStep <= 0
-        ) {
+        if (settings.fontSizeStep !== undefined && settings.fontSizeStep <= 0) {
             throw new Error('Шаг уменьшения шрифта должен быть больше нуля.');
         }
     }

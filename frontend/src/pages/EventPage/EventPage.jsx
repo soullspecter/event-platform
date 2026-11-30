@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, MapPin, CalendarDays } from 'lucide-react';
 import { useParams, useOutletContext } from 'react-router-dom';
+
 import RegisterButton from './components/RegisterButton/RegisterButton.jsx';
 import Selection from './components/Selection/Selection.jsx';
-import { eventsApi } from '../../shared/api/eventsApi.js';
+import { eventsApi, registrationsApi } from '../../shared/api/eventsApi.js';
+
 import './EventPage.scss';
 
 function parseDate(value) {
@@ -137,11 +139,10 @@ function buildSlots(event) {
 export default function EventPage() {
     const { id } = useParams();
 
-    // Данные пользователя и регистрации приходят из MainLayout.
-    const { registered, setRegistered, user } = useOutletContext();
+    const { user, registered, setRegistered } = useOutletContext() || {};
 
     // Только обычные пользователи могут регистрироваться.
-    const isUser = user?.role === 'user';
+    const isUser = user?.roles?.includes('user');
 
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -186,6 +187,40 @@ export default function EventPage() {
             active = false;
         };
     }, [id]);
+
+    // Проверка регистрации на текущем мероприятии.
+    useEffect(() => {
+        let active = true;
+
+        async function checkRegistration() {
+            if (!isUser) {
+                setRegistered(false);
+                return;
+            }
+
+            setRegistered(null);
+
+            try {
+                const data = await registrationsApi.getStatus(id);
+
+                if (active) {
+                    setRegistered(Boolean(data?.registered));
+                }
+            } catch (err) {
+                console.error('Ошибка проверки регистрации:', err);
+
+                if (active) {
+                    setRegistered(false);
+                }
+            }
+        }
+
+        checkRegistration();
+
+        return () => {
+            active = false;
+        };
+    }, [id, isUser, setRegistered]);
 
     // Загрузка ранее сохранённых выборов участника.
     useEffect(() => {
@@ -275,7 +310,6 @@ export default function EventPage() {
 
                 {event.description && <p>{event.description}</p>}
 
-                {/* Кнопки доступны только пользователям с ролью user */}
                 {isUser && (
                     <div className="public-event__hero-actions">
                         <RegisterButton key={event.eventId} eventId={event.eventId ?? id} registered={registered} onRegistrationChange={setRegistered} />
@@ -360,7 +394,6 @@ export default function EventPage() {
                 </section>
             )}
 
-            {/* Модалка доступна только зарегистрированному пользователю */}
             {selectionModalOpen && registered && isUser && (
                 <Selection eventId={id} slots={selectableSlots} selectedItems={selectedItems} onClose={() => setSelectionModalOpen(false)} onSaved={setSelectedItems} />
             )}
