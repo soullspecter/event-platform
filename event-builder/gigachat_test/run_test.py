@@ -1,7 +1,8 @@
-
 import argparse
+import csv
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -27,6 +28,17 @@ BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "data" / "json"
 
 
+def parse_json_response(content: str) -> dict:
+    raw = content
+    content = content.strip()
+    content = re.sub(r"^```(?:json)?\s*", "", content)
+    content = re.sub(r"\s*```$", "", content)
+    start, end = content.find("{"), content.rfind("}")
+    if start == -1 or end <= start:
+        raise ValueError(f"Нет JSON в ответе модели:\n{raw[:2000]}")
+    return json.loads(content[start:end + 1])
+
+
 def ask_gigachat(
     prompt: str,
     markdown: str,
@@ -40,8 +52,17 @@ def ask_gigachat(
     model_name = os.getenv("GIGACHAT_MODEL", "GigaChat-3-Ultra")
     base_url = os.getenv("GIGACHAT_BASE_URL", "https://api.giga.chat/v1")
     timeout = int(os.getenv("GIGACHAT_TIMEOUT", "240"))
+    max_tokens = int(os.getenv("GIGACHAT_MAX_TOKENS", "4096"))
+    temperature = float(os.getenv("GIGACHAT_TEMPERATURE", "0.2"))
+
+    last_content = None
 
     for attempt in range(1, max_retries + 1):
+        nonce = (
+            f"\n\n<!-- request_id: "
+            f"{int(time.time() * 1000)}-{os.urandom(4).hex()} -->"
+        )
+
         try:
             with GigaChat(
                 credentials=credentials,
@@ -60,11 +81,11 @@ def ask_gigachat(
                             ),
                             Messages(
                                 role=MessagesRole.USER,
-                                content=markdown,
+                                content=markdown + nonce,
                             ),
                         ],
-                        max_tokens=4096,
-                        temperature=0,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
                         response_format={
                             "type": "json_schema",
                             "schema": schema,
@@ -73,23 +94,77 @@ def ask_gigachat(
                     )
                 )
 
-            return json.loads(response.choices[0].message.content)
+            content = response.choices[0].message.content
+            last_content = content
 
-        except Exception:
+            try:
+                return parse_json_response(content)
+            except (ValueError, json.JSONDecodeError) as e:
+                print(f"[attempt {attempt}] Невалидный JSON: {e}")
+                if attempt == max_retries:
+                    raise ValueError(
+                        f"Модель вернула невалидный JSON после "
+                        f"{max_retries} попыток.\n"
+                        f"Фрагмент ответа:\n{(last_content or '')[:2000]}"
+                    ) from e
+                time.sleep(2)
+                continue
+
+        except (ValueError, json.JSONDecodeError):
+            raise
+        except Exception as e:
             if attempt == max_retries:
                 raise
+            print(f"[attempt {attempt}] Ошибка запроса: {e}")
             time.sleep(2)
 
 
+def load_locations_csv() -> list[dict]:
+    csv_path = BASE_DIR / "data" / "locations.csv"
+
+    if not csv_path.exists():
+        raise FileNotFoundError(
+            f"CSV-справочник не найден: {csv_path}"
+        )
+
+    with csv_path.open(
+        "r",
+        encoding="utf-8-sig",
+        newline="",
+    ) as file:
+        reader = csv.DictReader(file)
+
+        required_columns = {"name", "address", "place"}
+
+        if not required_columns.issubset(reader.fieldnames or []):
+            raise ValueError(
+                "В locations.csv должны быть колонки: "
+                "name,address,place"
+            )
+
+        locations = []
+
+        for row in reader:
+            locations.append({
+                "name": (row.get("name") or "").strip() or None,
+                "address": (row.get("address") or "").strip() or None,
+                "place": (row.get("place") or "").strip() or None,
+            })
+
+    return locations
+
+
 def extract_event(markdown: str) -> dict:
-    print("1/3 Извлекаю метаданные...")
+    print("1/4 Извлекаю метаданные...")
+
     meta = ask_gigachat(
         META_PROMPT,
         markdown,
         META_SCHEMA,
     )
 
-    print("2/3 Извлекаю программы...")
+    print("2/4 Извлекаю программы...")
+
     programs_result = ask_gigachat(
         PROGRAMS_LIST_PROMPT,
         markdown,
@@ -98,31 +173,77 @@ def extract_event(markdown: str) -> dict:
 
     programs = programs_result.get("programs", [])
 
-    for index, program in enumerate(programs, start=1):
-        program_name = program.get("name", "")
+    programs_by_name = {}
 
+    for program in programs:
+        program_name = program.get("name", "").strip()
+
+        if not program_name:
+            raise ValueError("Обнаружена программа без названия")
+
+        if program_name in programs_by_name:
+            raise ValueError(
+                f"Повторяется название программы: {program_name}"
+            )
+
+        program["name"] = program_name
+        program["schedule"] = []
+        programs_by_name[program_name] = program
+
+    csv_locations = load_locations_csv()
+
+    locations_context = json.dumps(
+        csv_locations,
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    print("3/4 Извлекаю расписание программ...")
+
+    program_names = "\n".join(
+        f"- {program['name']}"
+        for program in programs
+    )
+
+    schedule_markdown = (
+        f"{locations_context}\n\n"
+        f"Список программ:\n{program_names}\n\n"
+        f"Исходный документ:\n{markdown}"
+    )
+
+    schedule_result = ask_gigachat(
+        PROGRAM_SCHEDULE_PROMPT,
+        schedule_markdown,
+        SCHEDULE_SCHEMA,
+    )
+
+    unknown_programs = set()
+
+    for item in schedule_result.get("schedule", []):
+        program_name = (item.pop("programName", "") or "").strip()
+
+        if program_name not in programs_by_name:
+            unknown_programs.add(program_name)
+            continue
+
+        programs_by_name[program_name]["schedule"].append(item)
+
+    if unknown_programs:
         print(
-            f"  Извлекаю расписание программы "
-            f"{index}/{len(programs)}: {program_name}"
+            "Пропущены слоты с неизвестной программой: "
+            f"{sorted(unknown_programs)}"
         )
 
-        schedule_markdown = (
-            f"Название программы: {program_name}\n\n"
-            f"Исходный документ:\n{markdown}"
-        )
+    print("4/4 Извлекаю общее расписание...")
 
-        schedule_result = ask_gigachat(
-            PROGRAM_SCHEDULE_PROMPT,
-            schedule_markdown,
-            SCHEDULE_SCHEMA,
-        )
+    common_markdown = (
+        f"{locations_context}\n\n"
+        f"Исходный документ:\n{markdown}"
+    )
 
-        program["schedule"] = schedule_result.get("schedule", [])
-
-    print("3/3 Извлекаю общее расписание...")
     common_result = ask_gigachat(
         COMMON_SCHEDULE_PROMPT,
-        markdown,
+        common_markdown,
         COMMON_SCHEDULE_SCHEMA,
     )
 
@@ -155,50 +276,22 @@ def process_file(input_path: Path) -> Path:
 def main() -> None:
     load_dotenv(BASE_DIR.parent / ".env")
 
-    # Папка с markdown по умолчанию: <проект>/output/markdown
-    # BASE_DIR = .../event-builder/gigachat_test
-    # BASE_DIR.parent = .../event-builder
-    default_markdown_dir = BASE_DIR.parent / "data" / "markdown"
+    source = BASE_DIR.parent / "data" / "markdown"
 
-    parser = argparse.ArgumentParser(
-        description="Извлечение данных мероприятия из Markdown через GigaChat"
-    )
+    if not source.is_dir():
+        raise FileNotFoundError(
+            f"Папка с Markdown-файлами не найдена: {source}"
+        )
 
-    parser.add_argument(
-        "path",
-        nargs="?",
-        default=str(default_markdown_dir),
-        help=(
-            "Путь к Markdown-файлу или папке с Markdown-файлами "
-            f"(по умолчанию: {default_markdown_dir})"
-        ),
-    )
+    files = sorted(source.glob("*.md"))
 
-    args = parser.parse_args()
-
-    source = Path(args.path)
-
-    if not source.is_absolute():
-        source = Path.cwd() / source
-
-    if source.is_file():
-        process_file(source)
+    if not files:
+        print(f"В папке нет .md файлов: {source}")
         return
 
-    if source.is_dir():
-        files = sorted(source.glob("*.md"))
-
-        if not files:
-            print(f"В папке нет .md файлов: {source}")
-            return
-
-        for input_path in files:
-            print(f"\nОбрабатываю: {input_path.name}")
-            process_file(input_path)
-
-        return
-
-    raise FileNotFoundError(f"Файл или папка не найдены: {source}")
+    for input_path in files:
+        print(f"\nОбрабатываю: {input_path.name}")
+        process_file(input_path)
 
 
 if __name__ == "__main__":

@@ -15,10 +15,6 @@ def create_event_draft(payload: dict) -> dict:
     url = os.getenv("EVENTS_DRAFTS_URL", "").strip()
     token = os.getenv("EVENTS_API_TOKEN", "").strip()
 
-    if not url:
-        raise EventsApiError("Не задан EVENTS_DRAFTS_URL в .env")
-    if not token:
-        raise EventsApiError("Не задан EVENTS_API_TOKEN в .env")
 
     try:
         response = requests.post(

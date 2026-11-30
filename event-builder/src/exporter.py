@@ -1,9 +1,13 @@
+
 import re
 from pathlib import Path
 from docx import Document
 from docx.table import Table
 from docx.oxml.ns import qn
 from src.utils import iter_block_items
+
+
+SOURCE_SUFFIX = "_без_лишних_колонок.docx"
 
 
 def iter_all_tables(doc):
@@ -32,29 +36,47 @@ def _table_to_markdown(table: Table, table_number: int) -> list[str]:
     if not table.rows:
         return lines
 
-    rows = []
-    max_cols = 0
-    for row in table.rows:
-        # Не схлопываем одинаковые значения: это могут быть разные ячейки.
-        cells = [clean_cell_text(cell.text) for cell in row.cells]
-        rows.append(cells)
-        max_cols = max(max_cols, len(cells))
+    rows = [
+        [clean_cell_text(cell.text) for cell in row.cells]
+        for row in table.rows
+    ]
+
+    # Объединяем общую строку заголовка со строкой названий столбцов.
+    if (
+        len(rows) > 1
+        and rows[0]
+        and rows[0][0].casefold() == "программа площадок"
+    ):
+        rows[0] = [rows[0][0]] + rows[1]
+        del rows[1]
+
+    max_cols = max(len(row) for row in rows)
 
     for row in rows:
         row.extend([""] * (max_cols - len(row)))
-        # Экранируем вертикальные черты внутри текста ячеек.
         escaped = [cell.replace("|", r"\|") for cell in row]
         lines.append("| " + " | ".join(escaped) + " |")
+
     lines.append("")
     return lines
-
 
 def process_markdown_export(src_dir: Path, dst_dir: Path):
     """Экспортирует абзацы и таблицы в исходном порядке."""
     dst_dir.mkdir(parents=True, exist_ok=True)
 
-    for src in sorted(src_dir.glob("*_нормализовано.docx")):
-        dst = dst_dir / f"{src.stem.replace('_нормализовано', '')}.md"
+    source_files = sorted(src_dir.glob(f"*{SOURCE_SUFFIX}"))
+
+    if not source_files:
+        print(
+            f"  [Markdown] Не найдены файлы *{SOURCE_SUFFIX} в {src_dir}"
+        )
+        return
+
+    for src in source_files:
+        dst = dst_dir / (
+            src.stem.replace("_без_лишних_колонок", "") + ".md"
+        )
+
         print(f"  [Markdown] {src.name}")
 
         try:
@@ -65,13 +87,20 @@ def process_markdown_export(src_dir: Path, dst_dir: Path):
             for block in iter_block_items(doc):
                 if isinstance(block, Table):
                     table_number += 1
-                    md_lines.extend(_table_to_markdown(block, table_number))
+                    md_lines.extend(
+                        _table_to_markdown(block, table_number)
+                    )
                 else:
                     rendered = _paragraph_to_markdown(block.text or "")
                     if rendered:
                         md_lines.append(rendered)
 
-            dst.write_text("\n".join(md_lines).strip() + "\n", encoding="utf-8")
+            dst.write_text(
+                "\n".join(md_lines).strip() + "\n",
+                encoding="utf-8"
+            )
+
             print(f"    ✓ Готово: {dst.name}")
+
         except Exception as exc:
             print(f"    ✗ Ошибка: {exc}")

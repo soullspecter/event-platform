@@ -22,12 +22,12 @@ def main():
     print("\n=== ШАГ 2: Нормализация документов (удаление служебных разделов) ===")
     process_normalization(RAW_DIR, OUTPUT_DIR)
 
-    print("\n=== ШАГ 2B: Чистка таблиц от лишних колонок ===")
+    print("\n=== ШАГ 2B: Очистка таблиц и нормализация активностей ===")
     process_column_filter(OUTPUT_DIR, OUTPUT_TABLES_DIR)
 
-    print("\n=== ШАГ 3: Экспорт в Markdown ===")
+    print("\n=== ШАГ 3: Экспорт канонических DOCX в Markdown ===")
     markdown_dir = OUTPUT_DIR.parent / "markdown"
-    process_markdown_export(OUTPUT_DIR, markdown_dir)
+    process_markdown_export(OUTPUT_TABLES_DIR, markdown_dir)
 
     print(f"\n✓ Markdown-файлы: {markdown_dir}")
     print(f"✓ Docx без лишних колонок: {OUTPUT_TABLES_DIR}")

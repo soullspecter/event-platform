@@ -63,21 +63,5 @@ def process_conversion(src_dir: Path, dst_dir: Path):
             print(f"    ✓ Успешно (через Word)")
             continue
 
-        # 2. Fallback на LibreOffice
-        soffice_path = get_soffice_path()
-        if soffice_path:
-            try:
-                subprocess.run(
-                    [soffice_path, "--headless", "--convert-to", "docx", "--outdir", str(dst_dir), str(src)],
-                    check=True, capture_output=True, timeout=120
-                )
-                orig_dst = dst_dir / f"{src.stem}.docx"
-                if orig_dst.exists() and orig_dst != dst:
-                    orig_dst.rename(dst)
-                if dst.exists():
-                    print(f"    ✓ Успешно (через LibreOffice)")
-                    continue
-            except Exception as e:
-                print(f"    [LibreOffice] не удалось: {e}")
 
         print(f"    ✗ ОШИБКА: Не удалось сконвертировать {src.name}")
