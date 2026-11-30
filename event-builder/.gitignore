@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 __pycache__/
 *.py[cod]
 .venv/
@@ -6,3 +8,5 @@ venv/
 data/json/
 local_backup.sql
 *.dump
+
+event-builder/data/
