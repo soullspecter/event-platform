@@ -14,26 +14,34 @@ import { CertificatesService } from './certificates.service';
 import { CertificatesStorageService } from './certificates-storage.service';
 import { CertificateGenerationService } from './services/certificate-generation.service';
 import { FioLayoutService } from './services/fio-layout.service';
+import { CertificateFont } from './entities/certificate-font.entity';
+import { CertificateFontService } from './services/certificate-font.service';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([
-            Certificate,
-            CertificateTemplate,
-            CertificateTemplateField,
-            Registration,
-            Event,
-            User,
-        ]),
+    Certificate,
+    CertificateTemplate,
+    CertificateTemplateField,
+    CertificateFont,
+    Registration,
+    Event,
+    User,
+]),
     ],
     controllers: [CertificatesController],
-    providers: [
-        CertificatesService,
-        CertificatesStorageService,
-        CertificateGenerationService,
-        FioLayoutService,
-        RolesGuard,
-    ],
-    exports: [CertificatesService, CertificateGenerationService],
+        providers: [
+    CertificatesService,
+    CertificatesStorageService,
+    CertificateGenerationService,
+    CertificateFontService,
+    FioLayoutService,
+    RolesGuard,
+],
+    exports: [
+    CertificatesService,
+    CertificateGenerationService,
+    CertificateFontService,
+],
 })
 export class CertificatesModule {}

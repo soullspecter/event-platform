@@ -1,4 +1,5 @@
-import { ArrowUpRight, CalendarDays, Pencil } from 'lucide-react';
+
+import { ArrowUpRight, CalendarDays, Pencil, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import './EventCard.scss';
@@ -28,7 +29,13 @@ function formatEventDate(value) {
     }).format(date);
 }
 
-export default function EventCard({ event, index = 0 }) {
+export default function EventCard({
+    event,
+    index = 0,
+    canDownloadCertificate = false,
+    downloadingCertificate = false,
+    onDownloadCertificate,
+}) {
     return (
         <article className={`event-card event-card--tone-${index % 3}`}>
             <div className="event-card__accent" aria-hidden="true">
@@ -43,15 +50,39 @@ export default function EventCard({ event, index = 0 }) {
 
                 <h3 className="event-card__title">{event.title}</h3>
 
-                <p className="event-card__description">{event.description || 'Описание пока не добавлено.'}</p>
+                <p className="event-card__description">
+                    {event.description || 'Описание пока не добавлено.'}
+                </p>
 
                 <div className="event-card__bottom">
-                    <Link className="event-card__more" to={`/events/${event.eventId}`}>
+                    <Link
+                        className="event-card__more"
+                        to={`/events/${event.eventId}`}
+                    >
                         Узнать о событии
                         <ArrowUpRight size={17} />
                     </Link>
 
-                    <Link className="event-card__edit" to={`/events/${event.eventId}/edit`} title="Изменить событие" aria-label={`Изменить событие ${event.title}`}>
+                    {canDownloadCertificate && (
+                        <button
+                            className="event-card__certificate"
+                            type="button"
+                            onClick={onDownloadCertificate}
+                            disabled={downloadingCertificate}
+                        >
+                            <Download size={16} />
+                            {downloadingCertificate
+                                ? 'Скачиваем...'
+                                : 'Скачать сертификат'}
+                        </button>
+                    )}
+
+                    <Link
+                        className="event-card__edit"
+                        to={`/events/${event.eventId}/edit`}
+                        title="Изменить событие"
+                        aria-label={`Изменить событие ${event.title}`}
+                    >
                         <Pencil size={16} />
                         Изменить
                     </Link>

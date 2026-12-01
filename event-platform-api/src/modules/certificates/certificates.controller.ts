@@ -8,6 +8,7 @@ import type { AuthUser } from '../auth/types/jwt-payload.type';
 import { UploadCertificateFileDto } from './dto/upload-certificate-file.dto';
 import { CertificatesStorageService } from './certificates-storage.service';
 import { CertificateGenerationService } from './services/certificate-generation.service';
+import { CertificateFontService } from './services/certificate-font.service';
 
 type AuthenticatedRequest = Request & { user: AuthUser };
 
@@ -17,6 +18,7 @@ export class CertificatesController {
     constructor(
         private readonly storage: CertificatesStorageService,
         private readonly generation: CertificateGenerationService,
+        private readonly fontLibrary: CertificateFontService,
     ) {}
 
     @Post('upload')
@@ -24,6 +26,14 @@ export class CertificatesController {
     @Roles('admin')
     upload(@Body() dto: UploadCertificateFileDto) {
         return this.storage.upload(dto.fileName, dto.category, dto.contentType, dto.base64);
+    }
+
+
+    @Post('fonts/seed')
+    @UseGuards(RolesGuard)
+    @Roles('admin')
+    seedFonts() {
+        return this.fontLibrary.seedBuiltinFonts();
     }
 
     /**
@@ -44,5 +54,10 @@ export class CertificatesController {
             type: 'application/pdf',
             disposition: `attachment; filename="${result.fileName}"`,
         });
+    }
+
+        @Get('fonts')
+    getFonts() {
+        return this.fontLibrary.findAll();
     }
 }

@@ -1,164 +1,204 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 
 import EventCard from '../../shared/components/event/EventCard/EventCard.jsx';
 import { eventsApi } from '../../shared/api/eventsApi.js';
+import { authApi } from '../../shared/api/auth.api.js';
+import { certificatesApi } from '../../shared/api/certificates.api.js';
 import './EventHistoryPage.scss';
 
-function toLocalDateKey(date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-}
-
-/**
- * История = мероприятия, которые уже закончились (endDate < сегодня).
- * Если endDate нет — используем startDate.
- */
 function getEventEndKey(event) {
-    const end = event?.endDate ?? event?.startDate;
-    if (!end) return null;
-    return String(end).slice(0, 10);
-}
-
-function getEventStartKey(event) {
-    if (!event?.startDate) return null;
-    return String(event.startDate).slice(0, 10);
+    return event.endDate || event.startDate;
 }
 
 export default function EventHistoryPage() {
-    const [today] = useState(() => {
-        const date = new Date();
-        date.setHours(0, 0, 0, 0);
-        return date;
-    });
-
     const [events, setEvents] = useState([]);
+    const [certificates, setCertificates] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-
-    const [selectedYear, setSelectedYear] = useState(null);
+    const [certificateError, setCertificateError] = useState('');
+    const [downloadingId, setDownloadingId] = useState(null);
 
     useEffect(() => {
         let active = true;
 
-        async function load() {
+        async function loadHistory() {
             setLoading(true);
             setError('');
+
             try {
-                const data = await eventsApi.getPublished();
-                if (active) setEvents(Array.isArray(data) ? data : []);
-            } catch (err) {
-                if (active) setError(err.message || 'Не удалось загрузить мероприятия.');
+                const publishedEvents = await eventsApi.getPublished();
+
+                if (!active) return;
+
+                setEvents(Array.isArray(publishedEvents) ? publishedEvents : []);
+
+                if (authApi.getToken()) {
+                    try {
+                        const myCertificates = await certificatesApi.getMyCertificates();
+
+                        if (active) {
+                            setCertificates(myCertificates);
+                        }
+                    } catch (certificateLoadError) {
+                        if (active) {
+                            setCertificateError(
+                                certificateLoadError.message || 'Не удалось загрузить сертификаты.',
+                            );
+                        }
+                    }
+                }
+            } catch (loadError) {
+                if (active) {
+                    setError(loadError.message || 'Не удалось загрузить историю мероприятий.');
+                }
             } finally {
-                if (active) setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
         }
 
-        load();
+        loadHistory();
+
         return () => {
             active = false;
         };
     }, []);
 
-    const todayKey = toLocalDateKey(today);
-
-    // Прошедшие мероприятия, сгруппированные по году окончания.
-    // Никаких мутаций: sort() вызывается на копиях, вложенные массивы не трогаем.
-    const eventsByYear = useMemo(() => {
-        const map = new Map();
-
-        for (const event of events) {
-            const endKey = getEventEndKey(event);
-            if (!endKey) continue;
-            if (endKey >= todayKey) continue; // ещё не закончилось
-
-            const year = Number(endKey.slice(0, 4));
-            if (!Number.isFinite(year)) continue;
-
-            if (!map.has(year)) map.set(year, []);
-            map.get(year).push(event);
-        }
-
-        return [...map.entries()]
-            .sort((a, b) => b[0] - a[0])
-            .map(([year, list]) => [
-                year,
-                [...list].sort((a, b) => {
-                    const da = getEventStartKey(a) ?? '';
-                    const db = getEventStartKey(b) ?? '';
-                    if (da !== db) return db.localeCompare(da);
-                    return Number(b.eventId) - Number(a.eventId);
-                }),
-            ]);
-    }, [events, todayKey]);
-
-    const years = useMemo(() => eventsByYear.map(([year]) => year), [eventsByYear]);
-
-    // Если год не выбран — берём самый свежий с историей
-    const effectiveYear = years.includes(selectedYear) ? selectedYear : (years[0] ?? null);
-
     const visibleEvents = useMemo(() => {
-        if (effectiveYear == null) return [];
-        const found = eventsByYear.find(([year]) => year === effectiveYear);
-        return found ? found[1] : [];
-    }, [eventsByYear, effectiveYear]);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        return events
+            .filter((event) => {
+                const endKey = getEventEndKey(event);
+
+                if (!endKey) return false;
+
+                const endDate = new Date(`${endKey}T00:00:00`);
+
+                return !Number.isNaN(endDate.getTime()) && endDate < today;
+            })
+            .sort((a, b) => {
+                return new Date(getEventEndKey(b)) - new Date(getEventEndKey(a));
+            });
+    }, [events]);
+
+    const groupedEvents = useMemo(() => {
+        return visibleEvents.reduce((groups, event) => {
+            const year = new Date(getEventEndKey(event)).getFullYear();
+
+            if (!groups[year]) {
+                groups[year] = [];
+            }
+
+            groups[year].push(event);
+
+            return groups;
+        }, {});
+    }, [visibleEvents]);
+
+    const years = useMemo(() => {
+        return Object.keys(groupedEvents).sort((a, b) => Number(b) - Number(a));
+    }, [groupedEvents]);
+
+    async function handleDownloadCertificate(eventId) {
+        try {
+            setCertificateError('');
+            setDownloadingId(eventId);
+
+            const { blob, fileName } = await certificatesApi.downloadForEvent(eventId);
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+
+            link.href = url;
+            link.download = fileName;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.setTimeout(() => {
+                URL.revokeObjectURL(url);
+            }, 1000);
+        } catch (downloadError) {
+            setCertificateError(
+                downloadError.message || 'Не удалось скачать сертификат.',
+            );
+        } finally {
+            setDownloadingId(null);
+        }
+    }
 
     return (
-        <div className="event-history">
-            <header className="event-history__hero">
-                <h1 className="event-history__title">История мероприятий</h1>
-                <p className="event-history__subtitle">Вспомни, что уже было — по годам и датам.</p>
-            </header>
+        <main className="event-history">
+            <section className="event-history__hero">
+                <div className="event-history__hero-icon">
+                    <CalendarDays size={24} />
+                </div>
+
+                <div>
+                    <h1 className="event-history__title">История мероприятий</h1>
+                    <p className="event-history__subtitle">
+                        Завершённые мероприятия и ваши сертификаты участия
+                    </p>
+                </div>
+            </section>
+
+            {certificateError && (
+                <p role="alert" className="event-history__certificate-error">
+                    {certificateError}
+                </p>
+            )}
 
             {loading ? (
-                <div className="event-history__state">
-                    <p>Загружаем мероприятия...</p>
-                </div>
+                <p className="event-history__status">Загрузка мероприятий...</p>
             ) : error ? (
-                <div className="event-history__state">
-                    <h4>Не удалось загрузить мероприятия</h4>
-                    <p>{error}</p>
-                </div>
-            ) : years.length === 0 ? (
-                <div className="event-history__state">
-                    <CalendarDays size={28} />
-                    <h4>Пока нет прошедших мероприятий</h4>
-                    <p>Как только что-то завершится, оно появится здесь.</p>
-                </div>
+                <p className="event-history__status event-history__status--error">
+                    {error}
+                </p>
+            ) : visibleEvents.length === 0 ? (
+                <p className="event-history__status">
+                    Завершённых мероприятий пока нет.
+                </p>
             ) : (
-                <>
-                    <div className="event-history__years" role="group" aria-label="Выбор года">
-                        {years.map((year) => {
-                            const isActive = year === effectiveYear;
-                            return (
-                                <button
-                                    key={year}
-                                    type="button"
-                                    className={`event-history__year${isActive ? ' event-history__year--active' : ''}`}
-                                    onClick={() => setSelectedYear(year)}
-                                    aria-pressed={isActive}
-                                >
-                                    {year}
-                                </button>
-                            );
-                        })}
-                    </div>
+                <div className="event-history__years">
+                    {years.map((year) => (
+                        <section className="event-history__year" key={year}>
+                            <h2 className="event-history__year-title">{year}</h2>
 
-                    {visibleEvents.length > 0 ? (
-                        <div className="event-history__grid">
-                            {visibleEvents.map((event, index) => (
-                                <EventCard key={event.eventId} event={event} index={index} />
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="event-history__state">
-                            <p>В {effectiveYear} году мероприятий не было.</p>
-                        </div>
-                    )}
-                </>
+                            <div className="event-history__grid">
+                                {groupedEvents[year].map((event, index) => {
+                                    const certificate = certificates.find(
+                                        (item) =>
+                                            Number(item.eventId) === Number(event.eventId),
+                                    );
+
+                                    return (
+                                        <EventCard
+                                            key={event.eventId}
+                                            event={event}
+                                            index={index}
+                                            canDownloadCertificate={
+                                                certificate?.canDownload === true
+                                            }
+                                            downloadingCertificate={
+                                                downloadingId === event.eventId
+                                            }
+                                            onDownloadCertificate={() =>
+                                                handleDownloadCertificate(event.eventId)
+                                            }
+                                        />
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    ))}
+                </div>
             )}
-        </div>
+        </main>
     );
 }
