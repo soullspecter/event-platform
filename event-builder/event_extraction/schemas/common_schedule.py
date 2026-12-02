@@ -24,13 +24,7 @@ COMMON_SCHEDULE_SCHEMA = {
                         "required": ["name", "address", "place"],
                     },
                 },
-                "required": [
-                    "itemDate",
-                    "startTime",
-                    "endTime",
-                    "names",
-                    "location",
-                ],
+                "required": ["itemDate","startTime","endTime","names","location"],
             },
         }
     },

@@ -7,7 +7,7 @@ import { LocationPlacesService } from '../location-places/location-places.servic
 import { CommonScheduleValidator } from './common-schedule.validator';
 import { SaveCommonScheduleItemDto } from './dto/save-common-schedule-item.dto';
 import { CommonScheduleItem } from './entity/common-schedule-item.entity';
-import { cleanText } from './utils/text.util';
+import { CommonScheduleItemName } from './entity/common-schedule-item-name.entity';
 import { normalizeTime } from './utils/time.util';
 
 @Injectable()
@@ -18,28 +18,78 @@ export class CommonScheduleService {
         private readonly validator: CommonScheduleValidator,
     ) {}
 
-    async findAllByEvent(eventId: number, manager: EntityManager = this.dataSource.manager): Promise<CommonScheduleItem[]> {
-        return manager.getRepository(CommonScheduleItem).find({
+    async findAllByEvent(eventId: number, manager: EntityManager = this.dataSource.manager) {
+        const items = await manager.getRepository(CommonScheduleItem).find({
             where: { eventId },
-            relations: { locationPlace: { location: true } },
-            order: { itemDate: 'ASC', startTime: 'ASC' },
+            relations: {
+                locationPlace: {
+                    location: true,
+                },
+            },
+            order: {
+                itemDate: 'ASC',
+                startTime: 'ASC',
+                commonItemId: 'ASC',
+            },
         });
+
+        if (items.length === 0) return [];
+
+        const names = await manager.getRepository(CommonScheduleItemName).find({
+            where: {
+                commonItemId: In(items.map((item) => item.commonItemId)),
+            },
+            order: {
+                commonScheduleItemNameId: 'ASC',
+            },
+        });
+
+        const namesByItem = new Map<number, string[]>();
+
+        for (const item of names) {
+            const itemNames = namesByItem.get(item.commonItemId) ?? [];
+            itemNames.push(item.name);
+            namesByItem.set(item.commonItemId, itemNames);
+        }
+
+        return items.map((item) => ({
+            ...item,
+            names: namesByItem.get(item.commonItemId) ?? [],
+        }));
     }
 
     async create(eventId: number, dto: SaveCommonScheduleItemDto) {
         return this.dataSource.transaction(async (manager) => {
             const event = await this.findEvent(manager, eventId);
-            const item = manager.getRepository(CommonScheduleItem).create({ eventId });
+            const repository = manager.getRepository(CommonScheduleItem);
+
+            let item = repository.create({
+                eventId,
+            });
+
             await this.applyDto(manager, event, item, dto);
-            return manager.getRepository(CommonScheduleItem).save(item);
+
+            item = await repository.save(item);
+
+            if (dto.names !== undefined) {
+                await this.replaceNames(manager, item.commonItemId, dto.names);
+            }
+
+            return this.findItemWithNames(manager, eventId, item.commonItemId);
         });
     }
 
     async update(eventId: number, commonItemId: number, dto: SaveCommonScheduleItemDto) {
         return this.dataSource.transaction(async (manager) => {
             const event = await this.findEvent(manager, eventId);
-            const repo = manager.getRepository(CommonScheduleItem);
-            const item = await repo.findOne({ where: { eventId, commonItemId } });
+            const repository = manager.getRepository(CommonScheduleItem);
+
+            const item = await repository.findOne({
+                where: {
+                    eventId,
+                    commonItemId,
+                },
+            });
 
             if (!item) {
                 throw new NotFoundException('Пункт общего расписания не найден у этого мероприятия');
@@ -48,19 +98,25 @@ export class CommonScheduleService {
             const changed = await this.applyDto(manager, event, item, dto);
 
             if (changed) {
-                await repo.save(item);
+                await repository.save(item);
             }
 
-            return repo.findOne({
-                where: { eventId, commonItemId },
-                relations: { locationPlace: { location: true } },
-            });
+            if (dto.names !== undefined) {
+                await this.replaceNames(manager, commonItemId, dto.names);
+            }
+
+            return this.findItemWithNames(manager, eventId, commonItemId);
         });
     }
 
     async replaceForEvent(manager: EntityManager, event: Event, dtos: SaveCommonScheduleItemDto[]): Promise<void> {
-        const repo = manager.getRepository(CommonScheduleItem);
-        const existing = await repo.find({ where: { eventId: event.eventId } });
+        const repository = manager.getRepository(CommonScheduleItem);
+
+        const existing = await repository.find({
+            where: {
+                eventId: event.eventId,
+            },
+        });
 
         const existingById = new Map(existing.map((item) => [item.commonItemId, item]));
 
@@ -83,14 +139,21 @@ export class CommonScheduleService {
 
                 item = found;
             } else {
-                item = repo.create({ eventId: event.eventId });
+                item = repository.create({
+                    eventId: event.eventId,
+                });
+
                 isNew = true;
             }
 
             const changed = await this.applyDto(manager, event, item, dto);
 
             if (isNew || changed) {
-                item = await repo.save(item);
+                item = await repository.save(item);
+            }
+
+            if (dto.names !== undefined) {
+                await this.replaceNames(manager, item.commonItemId, dto.names);
             }
 
             keptIds.add(item.commonItemId);
@@ -99,7 +162,7 @@ export class CommonScheduleService {
         const removedIds = existing.filter((item) => !keptIds.has(item.commonItemId)).map((item) => item.commonItemId);
 
         if (removedIds.length > 0) {
-            await repo.delete({
+            await repository.delete({
                 eventId: event.eventId,
                 commonItemId: In(removedIds),
             });
@@ -107,22 +170,22 @@ export class CommonScheduleService {
     }
 
     async remove(eventId: number, commonItemId: number) {
-        const result = await this.dataSource.getRepository(CommonScheduleItem).delete({ eventId, commonItemId });
-        if (!result.affected) throw new NotFoundException('Пункт общего расписания не найден у этого мероприятия');
-        return { message: 'Пункт общего расписания удалён' };
+        const result = await this.dataSource.getRepository(CommonScheduleItem).delete({
+            eventId,
+            commonItemId,
+        });
+
+        if (!result.affected) {
+            throw new NotFoundException('Пункт общего расписания не найден у этого мероприятия');
+        }
+
+        return {
+            message: 'Пункт общего расписания удалён',
+        };
     }
 
     private async applyDto(manager: EntityManager, event: Event, item: CommonScheduleItem, dto: SaveCommonScheduleItemDto): Promise<boolean> {
         let changed = false;
-
-        if (dto.name !== undefined) {
-            const value = cleanText(dto.name);
-
-            if (item.name !== value) {
-                item.name = value;
-                changed = true;
-            }
-        }
 
         if (dto.itemDate !== undefined) {
             const value = dto.itemDate ?? null;
@@ -166,9 +229,89 @@ export class CommonScheduleService {
         return changed;
     }
 
+    /** Полностью заменяет список названий элемента. */
+    private async replaceNames(manager: EntityManager, commonItemId: number, names?: string[] | null): Promise<void> {
+        const repository = manager.getRepository(CommonScheduleItemName);
+
+        await repository.delete({
+            commonItemId,
+        });
+
+        const cleanedNames = this.cleanNames(names);
+
+        if (cleanedNames.length === 0) return;
+
+        const entities = cleanedNames.map((name) =>
+            repository.create({
+                commonItemId,
+                name,
+            }),
+        );
+
+        await repository.save(entities);
+    }
+
+    /** Возвращает названия без вложенных Entity. */
+    private async findNames(manager: EntityManager, commonItemId: number): Promise<string[]> {
+        const items = await manager.getRepository(CommonScheduleItemName).find({
+            where: {
+                commonItemId,
+            },
+            order: {
+                commonScheduleItemNameId: 'ASC',
+            },
+        });
+
+        return items.map((item) => item.name);
+    }
+
+    private async findItemWithNames(manager: EntityManager, eventId: number, commonItemId: number) {
+        const item = await manager.getRepository(CommonScheduleItem).findOne({
+            where: {
+                eventId,
+                commonItemId,
+            },
+            relations: {
+                locationPlace: {
+                    location: true,
+                },
+            },
+        });
+
+        if (!item) {
+            throw new NotFoundException('Пункт общего расписания не найден у этого мероприятия');
+        }
+
+        return {
+            ...item,
+            names: await this.findNames(manager, commonItemId),
+        };
+    }
+
+    private cleanNames(names?: string[] | null): string[] {
+        if (!names) return [];
+
+        return [
+            ...new Set(
+                names
+                    .filter((name): name is string => typeof name === 'string')
+                    .map((name) => name.trim())
+                    .filter((name) => name.length > 0),
+            ),
+        ];
+    }
+
     private async findEvent(manager: EntityManager, eventId: number): Promise<Event> {
-        const event = await manager.getRepository(Event).findOne({ where: { eventId } });
-        if (!event) throw new NotFoundException('Мероприятие не найдено');
+        const event = await manager.getRepository(Event).findOne({
+            where: {
+                eventId,
+            },
+        });
+
+        if (!event) {
+            throw new NotFoundException('Мероприятие не найдено');
+        }
+
         return event;
     }
 }

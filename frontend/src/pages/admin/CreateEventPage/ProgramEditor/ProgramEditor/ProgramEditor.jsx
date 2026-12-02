@@ -32,7 +32,7 @@ function createEmptyCommon(date) {
     return {
         clientId: createClientId('common'),
         commonItemId: null,
-        name: '',
+        names: [''],
         itemDate: date || '',
         startTime: '',
         endTime: '',
@@ -46,8 +46,15 @@ function getSlotNames(slot) {
         return slot.names;
     }
 
-    // Поддержка старых данных, где было одно поле name.
     return slot.name ? [slot.name] : [];
+}
+
+function getCommonNames(item) {
+    if (Array.isArray(item.names)) {
+        return item.names;
+    }
+
+    return item.name ? [item.name] : [];
 }
 
 function LocationEditor({ value, manualLocation, onChange, locations }) {
@@ -198,7 +205,6 @@ export default function ProgramEditor({ event, dates = [], selectedDate = '', pr
             schedule: (selectedProgram.schedule ?? []).map((slot) => {
                 if (slot.clientId !== slotId) return slot;
 
-                // Убираем старое поле name и переводим его в names.
                 const updatedSlot = {
                     ...slot,
                     ...changes,
@@ -260,7 +266,52 @@ export default function ProgramEditor({ event, dates = [], selectedDate = '', pr
     }
 
     function updateCommonItem(itemId, changes) {
-        onCommonScheduleChange((current) => current.map((item) => (item.clientId === itemId ? { ...item, ...changes } : item)));
+        onCommonScheduleChange((current) =>
+            current.map((item) => {
+                if (item.clientId !== itemId) return item;
+
+                const updatedItem = {
+                    ...item,
+                    ...changes,
+                    names: changes.names ?? getCommonNames(item),
+                };
+
+                delete updatedItem.name;
+
+                return updatedItem;
+            }),
+        );
+    }
+
+    function updateCommonName(itemId, nameIndex, value) {
+        const item = commonSchedule.find((entry) => entry.clientId === itemId);
+
+        if (!item) return;
+
+        const names = [...getCommonNames(item)];
+        names[nameIndex] = value;
+
+        updateCommonItem(itemId, { names });
+    }
+
+    function addCommonName(itemId) {
+        const item = commonSchedule.find((entry) => entry.clientId === itemId);
+
+        if (!item) return;
+
+        updateCommonItem(itemId, {
+            names: [...getCommonNames(item), ''],
+        });
+    }
+
+    function removeCommonName(itemId, nameIndex) {
+        const item = commonSchedule.find((entry) => entry.clientId === itemId);
+
+        if (!item) return;
+
+        updateCommonItem(itemId, {
+            names: getCommonNames(item).filter((_, index) => index !== nameIndex),
+        });
     }
 
     function removeCommonItem(itemId) {
@@ -539,15 +590,31 @@ export default function ProgramEditor({ event, dates = [], selectedDate = '', pr
                                         </button>
                                     </div>
 
-                                    <div className="field">
-                                        <label>Название активности</label>
+                                    <div className="slot-card__names">
+                                        <div className="field">
+                                            <label>Названия активностей</label>
+                                        </div>
 
-                                        <input
-                                            maxLength={255}
-                                            value={item.name ?? ''}
-                                            onChange={(e) => updateCommonItem(item.clientId, { name: e.target.value })}
-                                            placeholder="Например, Открытие мероприятия"
-                                        />
+                                        {getCommonNames(item).map((name, nameIndex) => (
+                                            <div className="slot-card__name-row" key={nameIndex}>
+                                                <input
+                                                    maxLength={255}
+                                                    value={name}
+                                                    onChange={(e) => updateCommonName(item.clientId, nameIndex, e.target.value)}
+                                                    placeholder={`Название ${nameIndex + 1}`}
+                                                    aria-label={`Название активности ${nameIndex + 1}`}
+                                                />
+
+                                                <button type="button" aria-label={`Удалить название ${nameIndex + 1}`} onClick={() => removeCommonName(item.clientId, nameIndex)}>
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        ))}
+
+                                        <button type="button" className="program-edit-form__add-slot" onClick={() => addCommonName(item.clientId)}>
+                                            <Plus size={16} />
+                                            Добавить название
+                                        </button>
                                     </div>
 
                                     <div className="field-row field-row--2">

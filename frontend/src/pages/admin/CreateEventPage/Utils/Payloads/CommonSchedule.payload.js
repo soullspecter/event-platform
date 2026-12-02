@@ -18,7 +18,7 @@ function buildLocationPayload(item) {
 export function buildCommonSchedulePayload(commonSchedule = []) {
     return commonSchedule.map((item) => ({
         ...(item.commonItemId ? { commonItemId: Number(item.commonItemId) } : {}),
-        name: toTrimmedOrNull(item.name),
+        names: (item.names || []).map((name) => toTrimmedOrNull(name)).filter(Boolean),
         itemDate: item.itemDate || null,
         startTime: item.startTime || null,
         endTime: item.endTime || null,

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsDateString, IsInt, IsOptional, IsString, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
+import { IsArray, IsDateString, IsInt, IsOptional, IsString, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
 
 import { SaveLocationPlaceDto } from '../../location-places/dto/save-location-place.dto';
 
@@ -9,9 +9,10 @@ export class SaveCommonScheduleItemDto {
     commonItemId?: number | null;
 
     @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    name?: string | null;
+    @IsArray()
+    @IsString({ each: true })
+    @MaxLength(255, { each: true })
+    names?: string[];
 
     @IsOptional()
     @ValidateIf((_, value) => value !== null)

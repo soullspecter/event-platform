@@ -1,4 +1,3 @@
-
 import { authApi } from './auth.api.js';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
@@ -57,14 +56,11 @@ export const certificatesApi = {
             throw new Error('Необходимо войти в аккаунт.');
         }
 
-        const response = await fetch(
-            `${API_URL}/certificates/events/${eventId}/download`,
-            {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+        const response = await fetch(`${API_URL}/certificates/events/${eventId}/download`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
             },
-        );
+        });
 
         if (!response.ok) {
             const data = await response.json().catch(() => null);
@@ -126,9 +122,7 @@ export const certificatesApi = {
         }
 
         if (!response.ok) {
-            const message = typeof data === 'string'
-                ? data
-                : data?.message || data?.error || `Ошибка загрузки (${response.status})`;
+            const message = typeof data === 'string' ? data : data?.message || data?.error || `Ошибка загрузки (${response.status})`;
 
             throw new Error(message);
         }
@@ -172,9 +166,7 @@ export const certificatesApi = {
         }
 
         if (!response.ok) {
-            const message = typeof data === 'string'
-                ? data
-                : data?.message || data?.error || `Ошибка загрузки шрифтов (${response.status})`;
+            const message = typeof data === 'string' ? data : data?.message || data?.error || `Ошибка загрузки шрифтов (${response.status})`;
 
             throw new Error(message);
         }
