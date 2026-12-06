@@ -66,10 +66,6 @@ def drop_columns_from_table(table: Table) -> int:
                 tc_pr.find(grid_span_tag) is not None
                 or tc_pr.find(v_merge_tag) is not None
             ):
-                print(
-                    "    ⚠ Найдены объединённые ячейки. "
-                    "Удаление столбцов пропущено."
-                )
                 return 0
 
     tbl = table._tbl
@@ -89,10 +85,4 @@ def drop_columns_from_table(table: Table) -> int:
 
             if index < len(columns):
                 tbl.tblGrid.remove(columns[index])
-
-    print(
-        "    ✓ Удалены колонки: "
-        + ", ".join(str(index + 1) for index in sorted(drop_indices))
-    )
-
     return len(drop_indices)

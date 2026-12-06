@@ -58,7 +58,7 @@ export default function ImportDocumentButton({ onImported }) {
                 }}
             >
                 <input type="file" accept=".doc,.docx,.md" onChange={handleFileUpload} disabled={isUploading} style={{ display: 'none' }} />
-                <span>{isUploading ? '🤖 ИИ анализирует документ (это может занять пару минут)...' : '✨ Загрузить положение (ИИ)'}</span>
+                <span>{isUploading ? 'ИИ анализирует документ' : 'Загрузить положение (ИИ)'}</span>
             </label>
         </div>
     );

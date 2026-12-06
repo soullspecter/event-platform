@@ -1,13 +1,12 @@
-
-import { ArrowUpRight, CalendarDays, Pencil, Download } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CalendarDays, Pencil, Download } from 'lucide-react';
+import { Link, useOutletContext } from 'react-router-dom';
 
 import './EventCard.scss';
 
 function parseDate(value) {
     if (!value) return null;
 
-    const [year, month, day] = value.split('-').map(Number);
+    const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
 
     if (!year || !month || !day) return null;
 
@@ -16,77 +15,69 @@ function parseDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatEventDate(value) {
-    const date = parseDate(value);
+function formatEventDate(startDate, endDate) {
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
 
-    if (!date) return 'Дата уточняется';
+    if (!start && !end) {
+        return 'Дата уточняется';
+    }
 
-    return new Intl.DateTimeFormat('ru-RU', {
-        weekday: 'long',
+    const formatter = new Intl.DateTimeFormat('ru-RU', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
-    }).format(date);
+    });
+
+    if (start && end && start.getTime() < end.getTime()) {
+        return formatter.formatRange(start, end);
+    }
+
+    return formatter.format(start || end);
 }
 
-export default function EventCard({
-    event,
-    index = 0,
-    canDownloadCertificate = false,
-    downloadingCertificate = false,
-    onDownloadCertificate,
-}) {
+export default function EventCard({ event, index = 0, canDownloadCertificate = false, downloadingCertificate = false, onDownloadCertificate }) {
+    const { user } = useOutletContext() || {};
+
+    const isAdmin = user?.roles?.includes('admin') ?? false;
+
     return (
         <article className={`event-card event-card--tone-${index % 3}`}>
             <div className="event-card__accent" aria-hidden="true">
-                <span className="event-card__accent-orb" />
+                <div className="event-card__accent-orb" />
+
+                <div className="event-card__accent-icon">
+                    <CalendarDays size={36} strokeWidth={1.5} />
+                </div>
             </div>
 
             <div className="event-card__body">
-                <div className="event-card__date">
-                    <CalendarDays size={16} strokeWidth={1.8} />
-                    <span>{formatEventDate(event.startDate)}</span>
-                </div>
+                <div className="event-card__date">{formatEventDate(event.startDate, event.endDate)}</div>
 
-                <h3 className="event-card__title">{event.title}</h3>
-
-                <p className="event-card__description">
-                    {event.description || 'Описание пока не добавлено.'}
-                </p>
-
-                <div className="event-card__bottom">
-                    <Link
-                        className="event-card__more"
-                        to={`/events/${event.eventId}`}
-                    >
-                        Узнать о событии
-                        <ArrowUpRight size={17} />
+                <h3 className="event-card__title">
+                    <Link className="event-card__link" to={`/events/${event.eventId}`}>
+                        {event.title || 'Без названия'}
                     </Link>
+                </h3>
 
-                    {canDownloadCertificate && (
-                        <button
-                            className="event-card__certificate"
-                            type="button"
-                            onClick={onDownloadCertificate}
-                            disabled={downloadingCertificate}
-                        >
-                            <Download size={16} />
-                            {downloadingCertificate
-                                ? 'Скачиваем...'
-                                : 'Скачать сертификат'}
-                        </button>
-                    )}
+                {(isAdmin || canDownloadCertificate) && (
+                    <div className="event-card__bottom">
+                        {canDownloadCertificate && (
+                            <button className="event-card__certificate" type="button" onClick={onDownloadCertificate} disabled={downloadingCertificate}>
+                                <Download size={15} />
 
-                    <Link
-                        className="event-card__edit"
-                        to={`/events/${event.eventId}/edit`}
-                        title="Изменить событие"
-                        aria-label={`Изменить событие ${event.title}`}
-                    >
-                        <Pencil size={16} />
-                        Изменить
-                    </Link>
-                </div>
+                                {downloadingCertificate ? 'Скачиваем...' : 'Скачать сертификат'}
+                            </button>
+                        )}
+
+                        {isAdmin && (
+                            <Link className="event-card__edit" to={`/events/${event.eventId}/edit`} aria-label={`Изменить мероприятие ${event.title}`}>
+                                <Pencil size={14} />
+                                Изменить
+                            </Link>
+                        )}
+                    </div>
+                )}
             </div>
         </article>
     );

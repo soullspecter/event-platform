@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 
@@ -6,19 +5,54 @@ import EventCard from '../../shared/components/event/EventCard/EventCard.jsx';
 import { eventsApi } from '../../shared/api/eventsApi.js';
 import { authApi } from '../../shared/api/auth.api.js';
 import { certificatesApi } from '../../shared/api/certificates.api.js';
+
 import './EventHistoryPage.scss';
 
 function getEventEndKey(event) {
-    return event.endDate || event.startDate;
+    const value = event.endDate || event.startDate;
+
+    return value ? String(value).slice(0, 10) : null;
+}
+
+function toLocalDateKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+}
+
+function formatEventCount(count) {
+    const lastDigit = count % 10;
+    const lastTwoDigits = count % 100;
+
+    if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
+        return `${count} мероприятий`;
+    }
+
+    if (lastDigit === 1) {
+        return `${count} мероприятие`;
+    }
+
+    if (lastDigit >= 2 && lastDigit <= 4) {
+        return `${count} мероприятия`;
+    }
+
+    return `${count} мероприятий`;
 }
 
 export default function EventHistoryPage() {
     const [events, setEvents] = useState([]);
     const [certificates, setCertificates] = useState([]);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [certificateError, setCertificateError] = useState('');
+
     const [downloadingId, setDownloadingId] = useState(null);
+    const [selectedYear, setSelectedYear] = useState(null);
+
+    // Загрузка мероприятий и сертификатов
 
     useEffect(() => {
         let active = true;
@@ -26,6 +60,7 @@ export default function EventHistoryPage() {
         async function loadHistory() {
             setLoading(true);
             setError('');
+            setCertificateError('');
 
             try {
                 const publishedEvents = await eventsApi.getPublished();
@@ -39,13 +74,11 @@ export default function EventHistoryPage() {
                         const myCertificates = await certificatesApi.getMyCertificates();
 
                         if (active) {
-                            setCertificates(myCertificates);
+                            setCertificates(Array.isArray(myCertificates) ? myCertificates : []);
                         }
                     } catch (certificateLoadError) {
                         if (active) {
-                            setCertificateError(
-                                certificateLoadError.message || 'Не удалось загрузить сертификаты.',
-                            );
+                            setCertificateError(certificateLoadError.message || 'Не удалось загрузить сертификаты.');
                         }
                     }
                 }
@@ -67,9 +100,10 @@ export default function EventHistoryPage() {
         };
     }, []);
 
-    const visibleEvents = useMemo(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+    // Завершённые мероприятия
+
+    const completedEvents = useMemo(() => {
+        const todayKey = toLocalDateKey(new Date());
 
         return events
             .filter((event) => {
@@ -79,16 +113,29 @@ export default function EventHistoryPage() {
 
                 const endDate = new Date(`${endKey}T00:00:00`);
 
-                return !Number.isNaN(endDate.getTime()) && endDate < today;
+                if (Number.isNaN(endDate.getTime())) {
+                    return false;
+                }
+
+                return endKey < todayKey;
             })
             .sort((a, b) => {
-                return new Date(getEventEndKey(b)) - new Date(getEventEndKey(a));
+                const dateA = getEventEndKey(a);
+                const dateB = getEventEndKey(b);
+
+                if (dateA !== dateB) {
+                    return dateB.localeCompare(dateA);
+                }
+
+                return Number(b.eventId) - Number(a.eventId);
             });
     }, [events]);
 
+    // Группировка мероприятий по годам
+
     const groupedEvents = useMemo(() => {
-        return visibleEvents.reduce((groups, event) => {
-            const year = new Date(getEventEndKey(event)).getFullYear();
+        return completedEvents.reduce((groups, event) => {
+            const year = getEventEndKey(event).slice(0, 4);
 
             if (!groups[year]) {
                 groups[year] = [];
@@ -98,13 +145,33 @@ export default function EventHistoryPage() {
 
             return groups;
         }, {});
-    }, [visibleEvents]);
+    }, [completedEvents]);
 
     const years = useMemo(() => {
         return Object.keys(groupedEvents).sort((a, b) => Number(b) - Number(a));
     }, [groupedEvents]);
 
+    const activeYear = years.includes(selectedYear) ? selectedYear : (years[0] ?? null);
+
+    // Мероприятия выбранного года
+
+    const visibleEvents = useMemo(() => {
+        if (!activeYear) return [];
+
+        return groupedEvents[activeYear] || [];
+    }, [groupedEvents, activeYear]);
+
+    // Сертификаты по идентификатору мероприятия
+
+    const certificatesByEvent = useMemo(() => {
+        return new Map(certificates.map((certificate) => [String(certificate.eventId), certificate]));
+    }, [certificates]);
+
+    // Скачивание сертификата
+
     async function handleDownloadCertificate(eventId) {
+        if (downloadingId !== null) return;
+
         try {
             setCertificateError('');
             setDownloadingId(eventId);
@@ -125,9 +192,7 @@ export default function EventHistoryPage() {
                 URL.revokeObjectURL(url);
             }, 1000);
         } catch (downloadError) {
-            setCertificateError(
-                downloadError.message || 'Не удалось скачать сертификат.',
-            );
+            setCertificateError(downloadError.message || 'Не удалось скачать сертификат.');
         } finally {
             setDownloadingId(null);
         }
@@ -136,16 +201,7 @@ export default function EventHistoryPage() {
     return (
         <main className="event-history">
             <section className="event-history__hero">
-                <div className="event-history__hero-icon">
-                    <CalendarDays size={24} />
-                </div>
-
-                <div>
-                    <h1 className="event-history__title">История мероприятий</h1>
-                    <p className="event-history__subtitle">
-                        Завершённые мероприятия и ваши сертификаты участия
-                    </p>
-                </div>
+                <h1 className="event-history__title">История мероприятий</h1>
             </section>
 
             {certificateError && (
@@ -155,49 +211,76 @@ export default function EventHistoryPage() {
             )}
 
             {loading ? (
-                <p className="event-history__status">Загрузка мероприятий...</p>
-            ) : error ? (
-                <p className="event-history__status event-history__status--error">
-                    {error}
-                </p>
-            ) : visibleEvents.length === 0 ? (
-                <p className="event-history__status">
-                    Завершённых мероприятий пока нет.
-                </p>
-            ) : (
-                <div className="event-history__years">
-                    {years.map((year) => (
-                        <section className="event-history__year" key={year}>
-                            <h2 className="event-history__year-title">{year}</h2>
+                <div className="event-history__state">
+                    <div className="event-history__spinner" />
 
-                            <div className="event-history__grid">
-                                {groupedEvents[year].map((event, index) => {
-                                    const certificate = certificates.find(
-                                        (item) =>
-                                            Number(item.eventId) === Number(event.eventId),
-                                    );
-
-                                    return (
-                                        <EventCard
-                                            key={event.eventId}
-                                            event={event}
-                                            index={index}
-                                            canDownloadCertificate={
-                                                certificate?.canDownload === true
-                                            }
-                                            downloadingCertificate={
-                                                downloadingId === event.eventId
-                                            }
-                                            onDownloadCertificate={() =>
-                                                handleDownloadCertificate(event.eventId)
-                                            }
-                                        />
-                                    );
-                                })}
-                            </div>
-                        </section>
-                    ))}
+                    <p>Загрузка мероприятий...</p>
                 </div>
+            ) : error ? (
+                <div className="event-history__state event-history__state--error" role="alert">
+                    <h4>Не удалось загрузить мероприятия</h4>
+
+                    <p>{error}</p>
+                </div>
+            ) : completedEvents.length === 0 ? (
+                <div className="event-history__state">
+                    <div className="event-history__state-icon">
+                        <CalendarDays size={28} />
+                    </div>
+
+                    <h4>Завершённых мероприятий пока нет</h4>
+
+                    <p>Здесь будут отображаться прошедшие мероприятия и доступные сертификаты участия.</p>
+                </div>
+            ) : (
+                <>
+                    {/* Переключатель годов */}
+
+                    <section className="event-history__filters">
+                        <div className="event-history__years" role="group" aria-label="Выбор года мероприятий">
+                            {years.map((year) => (
+                                <button
+                                    key={year}
+                                    type="button"
+                                    className={['event-history__year', activeYear === year && 'event-history__year--active'].filter(Boolean).join(' ')}
+                                    aria-pressed={activeYear === year}
+                                    onClick={() => setSelectedYear(year)}
+                                >
+                                    {year}
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+
+                    {/* Мероприятия выбранного года */}
+
+                    <section className="event-history__results" aria-labelledby="event-history-results-title">
+                        <div className="event-history__results-heading">
+                            <h2 className="event-history__year-title" id="event-history-results-title">
+                                Мероприятия за {activeYear} год
+                            </h2>
+
+                            <span className="event-history__count">{formatEventCount(visibleEvents.length)}</span>
+                        </div>
+
+                        <div className="event-history__grid">
+                            {visibleEvents.map((event, index) => {
+                                const certificate = certificatesByEvent.get(String(event.eventId));
+
+                                return (
+                                    <EventCard
+                                        key={event.eventId}
+                                        event={event}
+                                        index={index}
+                                        canDownloadCertificate={certificate?.canDownload === true}
+                                        downloadingCertificate={downloadingId === event.eventId}
+                                        onDownloadCertificate={() => handleDownloadCertificate(event.eventId)}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </section>
+                </>
             )}
         </main>
     );

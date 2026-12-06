@@ -1,34 +1,49 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { FileText, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 import { eventsApi } from '../../../../shared/api/eventsApi';
+
 import './DraftsPage.scss';
 
-function formatDate(value) {
-    if (!value) return '';
+function parseDate(value) {
+    if (!value) return null;
+
     const raw = String(value).slice(0, 10);
     const date = new Date(`${raw}T12:00:00`);
-    if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleDateString('ru-RU', {
+
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDateRange(startDate, endDate) {
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
+
+    if (!start && !end) {
+        return 'Даты не указаны';
+    }
+
+    const formatter = new Intl.DateTimeFormat('ru-RU', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
     });
-}
 
-function formatDateRange(startDate, endDate) {
-    if (!startDate && !endDate) return 'Даты не указаны';
-    if (startDate && endDate) {
-        return `${formatDate(startDate)} — ${formatDate(endDate)}`;
+    if (start && end) {
+        if (start.getTime() < end.getTime()) {
+            return formatter.formatRange(start, end);
+        }
+
+        return formatter.format(start);
     }
-    if (startDate) return `с ${formatDate(startDate)}`;
-    return `до ${formatDate(endDate)}`;
+
+    if (start) {
+        return `с ${formatter.format(start)}`;
+    }
+
+    return `до ${formatter.format(end)}`;
 }
 
 export default function DraftsPage() {
-    const navigate = useNavigate();
-
     const [drafts, setDrafts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -42,6 +57,7 @@ export default function DraftsPage() {
 
             try {
                 const data = await eventsApi.getDrafts();
+
                 if (!active) return;
 
                 const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : Array.isArray(data?.events) ? data.events : Array.isArray(data?.data) ? data.data : [];
@@ -49,10 +65,12 @@ export default function DraftsPage() {
                 setDrafts(list);
             } catch (err) {
                 if (active) {
-                    setError(err.message || 'Не удалось загрузить черновики');
+                    setError(err.message || 'Не удалось загрузить черновики.');
                 }
             } finally {
-                if (active) setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
         }
 
@@ -63,63 +81,59 @@ export default function DraftsPage() {
         };
     }, []);
 
-    function openDraft(draft) {
-        const id = draft.eventId ?? draft.event_id ?? draft.id;
-        if (!id) return;
-        navigate(`/events/${id}/edit`);
-    }
-
-    if (loading) {
-        return (
-            <div className="drafts-page__loading">
-                <span className="drafts-page__spinner" />
-                Загружаем черновики…
-            </div>
-        );
-    }
-
     return (
-        <main className="drafts-page">
+        <div className="drafts-page">
             <header className="drafts-page__header">
                 <h1>Черновики</h1>
-                <p>Выберите черновик, чтобы продолжить редактирование.</p>
             </header>
 
-            {error && <div className="drafts-page__alert drafts-page__alert--error">{error}</div>}
+            {loading ? (
+                <div className="drafts-page__state" role="status">
+                    <span className="drafts-page__spinner" />
 
-            {drafts.length === 0 ? (
-                <div className="drafts-page__empty">
-                    <FileText size={32} />
+                    <p>Загружаем черновики...</p>
+                </div>
+            ) : error ? (
+                <div className="drafts-page__state drafts-page__state--error" role="alert">
+                    <h3>Не удалось загрузить черновики</h3>
+
+                    <p>{error}</p>
+                </div>
+            ) : drafts.length === 0 ? (
+                <div className="drafts-page__state">
                     <h3>Черновиков пока нет</h3>
+
                     <p>Создайте мероприятие и сохраните его как черновик.</p>
                 </div>
             ) : (
                 <ul className="drafts-page__list">
-                    {drafts.map((draft) => {
+                    {drafts.map((draft, index) => {
                         const id = draft.eventId ?? draft.event_id ?? draft.id;
 
+                        const content = (
+                            <>
+                                <span className="drafts-page__date">{formatDateRange(draft.startDate ?? draft.start_date, draft.endDate ?? draft.end_date)}</span>
+
+                                <h2 className="drafts-page__name">{draft.title || 'Без названия'}</h2>
+
+                                {draft.description && <p className="drafts-page__description">{draft.description}</p>}
+                            </>
+                        );
+
                         return (
-                            <li key={id}>
-                                <button type="button" className="drafts-page__item" onClick={() => openDraft(draft)}>
-                                    <div className="drafts-page__item-icon">
-                                        <FileText size={20} />
-                                    </div>
-
-                                    <div className="drafts-page__item-body">
-                                        <strong>{draft.title || 'Без названия'}</strong>
-
-                                        {draft.description && <p>{draft.description}</p>}
-
-                                        <small>{formatDateRange(draft.startDate ?? draft.start_date, draft.endDate ?? draft.end_date)}</small>
-                                    </div>
-
-                                    <ChevronRight size={18} className="drafts-page__item-chevron" />
-                                </button>
+                            <li key={id ?? index}>
+                                {id != null ? (
+                                    <Link className="drafts-page__item" to={`/events/${id}/edit`}>
+                                        {content}
+                                    </Link>
+                                ) : (
+                                    <div className="drafts-page__item drafts-page__item--disabled">{content}</div>
+                                )}
                             </li>
                         );
                     })}
                 </ul>
             )}
-        </main>
+        </div>
     );
 }

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Clock, MapPin, CalendarDays } from 'lucide-react';
 import { useParams, useOutletContext } from 'react-router-dom';
 
 import RegisterButton from './components/RegisterButton/RegisterButton.jsx';
@@ -7,6 +6,8 @@ import Selection from './components/Selection/Selection.jsx';
 import { eventsApi, registrationsApi } from '../../shared/api/eventsApi.js';
 
 import './EventPage.scss';
+
+// Форматирование данных
 
 function parseDate(value) {
     if (!value) return null;
@@ -20,149 +21,306 @@ function parseDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatDayLong(value) {
+function formatDate(value, options = {}) {
     const date = parseDate(value);
 
-    return date
-        ? new Intl.DateTimeFormat('ru-RU', {
-              day: 'numeric',
-              month: 'long',
-          }).format(date)
-        : '';
+    if (!date) return '';
+
+    return new Intl.DateTimeFormat('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        ...options,
+    }).format(date);
 }
 
-function formatWeekday(value) {
-    const date = parseDate(value);
+function formatDateRange(start, end) {
+    const from = formatDate(start, { year: 'numeric' });
+    const to = formatDate(end, { year: 'numeric' });
 
-    return date
-        ? new Intl.DateTimeFormat('ru-RU', {
-              weekday: 'long',
-          }).format(date)
-        : '';
-}
+    if (from && to && from !== to) {
+        return `${from} — ${to}`;
+    }
 
-function formatTime(value) {
-    return value ? String(value).slice(0, 5) : '';
+    return from || to || 'Даты уточняются';
 }
 
 function formatTimeRange(start, end) {
-    const from = formatTime(start);
-    const to = formatTime(end);
+    const from = start ? String(start).slice(0, 5) : '';
+    const to = end ? String(end).slice(0, 5) : '';
 
     if (from && to) return `${from} — ${to}`;
+    if (from) return `С ${from}`;
+    if (to) return `До ${to}`;
 
-    return from || to;
+    return 'Время уточняется';
 }
 
-function getLocationLabel(location) {
-    if (!location) return '';
+function getLocationLabel(locationPlace) {
+    if (!locationPlace) return '';
 
-    const parts = [location.name, location.place, location.address].filter(Boolean);
+    const location = locationPlace.location;
 
-    return parts.join(', ');
+    return [location?.name, locationPlace.place ?? location?.place, location?.address].filter(Boolean).join(', ');
 }
 
-/**
- * Собираем расписание в плоский список слотов:
- * один scheduleItemId → один слот со списком программ.
- */
-function buildSlots(event) {
-    if (!event) return [];
+function getNames(item) {
+    if (Array.isArray(item.names) && item.names.length) {
+        return item.names.filter(Boolean);
+    }
 
-    const byKey = new Map();
+    return item.name ? [item.name] : [];
+}
 
-    (event.programs || []).forEach((program) => {
-        (program.schedule || []).forEach((slot) => {
-            const key = slot.scheduleItemId != null ? `s:${slot.scheduleItemId}` : `k:${slot.itemDate}|${slot.startTime}|${slot.endTime}|${slot.name}`;
+function sortSchedule(items) {
+    return [...items].sort((a, b) => {
+        const dateA = a.itemDate || '';
+        const dateB = b.itemDate || '';
 
-            let entry = byKey.get(key);
+        if (dateA !== dateB) {
+            return dateA.localeCompare(dateB);
+        }
 
-            if (!entry) {
-                entry = {
-                    key,
-                    scheduleItemId: slot.scheduleItemId ?? null,
-                    itemDate: slot.itemDate,
-                    startTime: slot.startTime,
-                    endTime: slot.endTime,
-                    name: slot.name,
-                    locationPlace: slot.locationPlace,
-                    programs: [],
-                };
+        return (a.startTime || '99:99').localeCompare(b.startTime || '99:99');
+    });
+}
 
-                byKey.set(key, entry);
-            }
+function groupScheduleByDate(items) {
+    const groups = new Map();
 
-            entry.programs.push({
-                programId: program.programId,
-                name: program.name,
-                description: program.description,
-            });
+    sortSchedule(items).forEach((item) => {
+        const date = String(item.itemDate || '').slice(0, 10);
+
+        if (!groups.has(date)) {
+            groups.set(date, []);
+        }
+
+        groups.get(date).push(item);
+    });
+
+    return [...groups.entries()];
+}
+
+// Подготовка расписания
+
+function normalizeScheduleItem(item, key) {
+    const names = getNames(item);
+
+    return {
+        ...item,
+        key,
+        names,
+        name: names.join(' · '),
+        locationPlace: item.locationPlace ?? (item.location ? { location: item.location } : null),
+    };
+}
+
+function buildPrograms(event) {
+    return (event?.programs || []).map((program, programIndex) => ({
+        ...program,
+
+        schedule: sortSchedule((program.schedule || []).map((item, index) => normalizeScheduleItem(item, `program:${program.programId ?? programIndex}:${item.scheduleItemId ?? index}`))),
+    }));
+}
+
+function buildCommonSchedule(event) {
+    const result = [];
+
+    Object.entries(event?.commonScheduleByDate || {}).forEach(([date, items]) => {
+        (items || []).forEach((item, index) => {
+            result.push(
+                normalizeScheduleItem(
+                    {
+                        ...item,
+                        itemDate: item.itemDate || date,
+                        scheduleItemId: null,
+                    },
+                    `common:${date}:${item.commonItemId ?? index}`,
+                ),
+            );
         });
     });
 
-    // Общие пункты расписания только отображаются.
-    // Выбирать их нельзя.
-    Object.values(event.commonScheduleByDate || {}).forEach((items) => {
-        (items || []).forEach((item) => {
-            const key = `c:${item.commonItemId}`;
+    return sortSchedule(result);
+}
 
-            if (!byKey.has(key)) {
-                byKey.set(key, {
-                    key,
-                    scheduleItemId: null,
-                    itemDate: item.itemDate,
-                    startTime: item.startTime,
-                    endTime: item.endTime,
-                    name: item.name,
-                    locationPlace: item.locationPlace,
+// Уникальные пункты для модального окна Selection
+
+function buildSelectableSlots(programs) {
+    const slots = new Map();
+
+    programs.forEach((program) => {
+        program.schedule.forEach((item) => {
+            if (item.scheduleItemId == null) return;
+
+            const key = String(item.scheduleItemId);
+
+            if (!slots.has(key)) {
+                slots.set(key, {
+                    ...item,
+                    key: `s:${key}`,
                     programs: [],
+                });
+            }
+
+            const slot = slots.get(key);
+
+            if (!slot.programs.some((entry) => entry.programId === program.programId)) {
+                slot.programs.push({
+                    programId: program.programId,
+                    name: program.name,
+                    description: program.description,
                 });
             }
         });
     });
 
-    return [...byKey.values()].sort((a, b) => {
-        const da = a.itemDate ?? '';
-        const db = b.itemDate ?? '';
-
-        if (da !== db) return da < db ? -1 : 1;
-
-        const ta = a.startTime ?? '';
-        const tb = b.startTime ?? '';
-
-        if (ta === tb) return 0;
-
-        return ta < tb ? -1 : 1;
-    });
+    return sortSchedule([...slots.values()]);
 }
+
+function isScheduleItemSelected(item, selectedItems) {
+    return item.scheduleItemId != null && selectedItems.includes(Number(item.scheduleItemId));
+}
+
+// Пункт расписания
+
+function ScheduleItem({ item, selected = false }) {
+    const location = getLocationLabel(item.locationPlace);
+
+    return (
+        <article className={['public-event__schedule-item', selected && 'public-event__schedule-item--selected'].filter(Boolean).join(' ')}>
+            <div className="public-event__schedule-time">{formatTimeRange(item.startTime, item.endTime)}</div>
+
+            <div className="public-event__schedule-body">
+                {item.names.length > 1 ? (
+                    <ul className="public-event__schedule-names">
+                        {item.names.map((name, index) => (
+                            <li key={index}>{name}</li>
+                        ))}
+                    </ul>
+                ) : (
+                    <h4 className="public-event__schedule-name">{item.names[0] || 'Пункт расписания'}</h4>
+                )}
+
+                {location && <div className="public-event__location">{location}</div>}
+
+                {selected && <span className="public-event__selected">Выбрано вами</span>}
+            </div>
+        </article>
+    );
+}
+
+// Расписание с группировкой по дням
+
+function Schedule({ items = [], selectedItems = [] }) {
+    const groups = groupScheduleByDate(items);
+
+    if (!groups.length) {
+        return (
+            <div className="public-event__schedule-empty">
+                <p>Пункты расписания отсутствуют</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="public-event__schedule">
+            {groups.map(([date, dayItems]) => (
+                <section key={date} className="public-event__schedule-day">
+                    <div className="public-event__day-heading">
+                        {formatDate(date, {
+                            weekday: 'long',
+                        }) || 'Дата уточняется'}
+                    </div>
+
+                    <div className="public-event__schedule-list">
+                        {dayItems.map((item) => (
+                            <ScheduleItem key={item.key} item={item} selected={isScheduleItemSelected(item, selectedItems)} />
+                        ))}
+                    </div>
+                </section>
+            ))}
+        </div>
+    );
+}
+
+// Карточка программы
+
+function ProgramCard({ program, index, selectedItems, onlySelected }) {
+    const selectedCount = program.schedule.filter((item) => isScheduleItemSelected(item, selectedItems)).length;
+
+    const visibleSchedule = onlySelected ? program.schedule.filter((item) => isScheduleItemSelected(item, selectedItems)) : program.schedule;
+
+    return (
+        <details className="public-event__program">
+            <summary className="public-event__program-header">
+                <div className="public-event__program-number">{String(index + 1).padStart(2, '0')}</div>
+
+                <div className="public-event__program-info">
+                    <h3>{program.name || 'Без названия'}</h3>
+
+                    <div className="public-event__program-meta">
+                        <span>Пунктов расписания: {program.schedule.length}</span>
+
+                        {selectedCount > 0 && <span className="public-event__program-selected">Выбрано: {selectedCount}</span>}
+                    </div>
+                </div>
+
+                <span className="public-event__program-toggle" aria-hidden="true">
+                    <span className="public-event__program-expand">Раскрыть</span>
+
+                    <span className="public-event__program-collapse">Свернуть</span>
+                </span>
+            </summary>
+
+            <div className="public-event__program-content">
+                {program.description && (
+                    <div className="public-event__program-description">
+                        <h4>О программе</h4>
+
+                        <p>{program.description}</p>
+                    </div>
+                )}
+
+                <h4 className="public-event__schedule-heading">Расписание программы</h4>
+
+                <Schedule items={visibleSchedule} selectedItems={selectedItems} />
+            </div>
+        </details>
+    );
+}
+
+// Страница мероприятия
 
 export default function EventPage() {
     const { id } = useParams();
 
     const { user, registered, setRegistered } = useOutletContext() || {};
 
-    // Только обычные пользователи могут регистрироваться.
     const isUser = user?.roles?.includes('user');
 
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [activeDate, setActiveDate] = useState('');
 
-    // Выбранные пункты расписания.
     const [selectedItems, setSelectedItems] = useState([]);
     const [selectionsLoading, setSelectionsLoading] = useState(false);
+    const [selectionsError, setSelectionsError] = useState('');
 
-    // Состояние модального окна.
     const [selectionModalOpen, setSelectionModalOpen] = useState(false);
+    const [onlySelected, setOnlySelected] = useState(false);
 
-    // Загрузка мероприятия.
+    // Загрузка мероприятия
+
     useEffect(() => {
         let active = true;
 
         async function load() {
             setLoading(true);
             setError('');
+            setEvent(null);
+            setOnlySelected(false);
+            setSelectionModalOpen(false);
+            setSelectedItems([]);
 
             try {
                 const data = await eventsApi.getPublishedById(id);
@@ -188,29 +346,30 @@ export default function EventPage() {
         };
     }, [id]);
 
-    // Проверка регистрации на текущем мероприятии.
+    // Проверка регистрации
+
     useEffect(() => {
         let active = true;
 
         async function checkRegistration() {
             if (!isUser) {
-                setRegistered(false);
+                setRegistered?.(false);
                 return;
             }
 
-            setRegistered(null);
+            setRegistered?.(null);
 
             try {
                 const data = await registrationsApi.getStatus(id);
 
                 if (active) {
-                    setRegistered(Boolean(data?.registered));
+                    setRegistered?.(Boolean(data?.registered));
                 }
             } catch (err) {
                 console.error('Ошибка проверки регистрации:', err);
 
                 if (active) {
-                    setRegistered(false);
+                    setRegistered?.(false);
                 }
             }
         }
@@ -222,15 +381,20 @@ export default function EventPage() {
         };
     }, [id, isUser, setRegistered]);
 
-    // Загрузка ранее сохранённых выборов участника.
+    // Загрузка выбранных пунктов
+
     useEffect(() => {
         let active = true;
 
         async function loadSelections() {
+            setSelectionsError('');
+
             if (!isUser || !registered) {
                 setSelectedItems([]);
                 setSelectionsLoading(false);
                 setSelectionModalOpen(false);
+                setOnlySelected(false);
+
                 return;
             }
 
@@ -244,7 +408,7 @@ export default function EventPage() {
                 }
             } catch (err) {
                 if (active) {
-                    console.error('Ошибка загрузки выбранных пунктов:', err);
+                    setSelectionsError(err.message || 'Не удалось загрузить выбранные пункты.');
                 }
             } finally {
                 if (active) {
@@ -260,25 +424,17 @@ export default function EventPage() {
         };
     }, [id, registered, isUser]);
 
-    const slots = useMemo(() => buildSlots(event), [event]);
+    const programs = useMemo(() => buildPrograms(event), [event]);
 
-    const selectableSlots = useMemo(() => slots.filter((slot) => slot.scheduleItemId != null), [slots]);
+    const commonSchedule = useMemo(() => buildCommonSchedule(event), [event]);
 
-    const dates = useMemo(() => {
-        const dateSet = new Set();
+    const selectableSlots = useMemo(() => buildSelectableSlots(programs), [programs]);
 
-        slots.forEach((slot) => {
-            if (slot.itemDate) {
-                dateSet.add(slot.itemDate);
-            }
-        });
+    const showOnlySelected = Boolean(onlySelected && registered && isUser);
 
-        return [...dateSet].sort();
-    }, [slots]);
+    const visiblePrograms = showOnlySelected ? programs.filter((program) => program.schedule.some((item) => isScheduleItemSelected(item, selectedItems))) : programs;
 
-    const selectedDate = dates.includes(activeDate) ? activeDate : dates[0] || '';
-
-    const visibleSchedule = slots.filter((slot) => slot.itemDate === selectedDate);
+    // Состояние загрузки
 
     if (loading) {
         return (
@@ -291,13 +447,15 @@ export default function EventPage() {
         );
     }
 
+    // Ошибка загрузки
+
     if (error || !event) {
         return (
             <main className="public-event">
                 <div className="public-event__state">
-                    <CalendarDays size={28} />
                     <h1>Мероприятие не найдено</h1>
-                    <p>{error || 'Возможно, оно еще не опубликовано.'}</p>
+
+                    <p>{error || 'Возможно, оно ещё не опубликовано.'}</p>
                 </div>
             </main>
         );
@@ -305,94 +463,91 @@ export default function EventPage() {
 
     return (
         <main className="public-event">
+            {/* Шапка мероприятия */}
+
             <header className="public-event__hero">
+                <span className="public-event__eyebrow">Мероприятие</span>
+
                 <h1>{event.title || 'Без названия'}</h1>
 
-                {event.description && <p>{event.description}</p>}
-
-                {isUser && (
-                    <div className="public-event__hero-actions">
-                        <RegisterButton key={event.eventId} eventId={event.eventId ?? id} registered={registered} onRegistrationChange={setRegistered} />
-
-                        {registered && (
-                            <button type="button" className="public-event__selection-open" onClick={() => setSelectionModalOpen(true)} disabled={selectionsLoading}>
-                                {selectionsLoading ? 'Загружаем выбор...' : 'Выбрать пункты программы'}
-                            </button>
-                        )}
-                    </div>
-                )}
+                <div className="public-event__hero-date">{formatDateRange(event.startDate, event.endDate)}</div>
             </header>
 
-            {dates.length > 0 && (
-                <section className="public-event__section">
-                    {dates.length > 1 && (
-                        <div className="public-event__days-tabs">
-                            {dates.map((date) => (
-                                <button
-                                    key={date}
-                                    type="button"
-                                    className={`public-event__day-tab ${selectedDate === date ? 'public-event__day-tab--active' : ''}`}
-                                    onClick={() => setActiveDate(date)}
-                                >
-                                    <span className="public-event__day-tab-info">
-                                        <span className="public-event__day-tab-date">{formatDayLong(date)}</span>
+            {/* Регистрация и выбор программы */}
 
-                                        <span className="public-event__day-tab-weekday">{formatWeekday(date)}</span>
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
+            {isUser && (
+                <div className="public-event__actions">
+                    <RegisterButton key={event.eventId} eventId={event.eventId ?? id} registered={registered} onRegistrationChange={setRegistered} />
+
+                    {registered && (
+                        <button
+                            type="button"
+                            className="public-event__selection-open"
+                            disabled={selectionsLoading || Boolean(selectionsError) || !selectableSlots.length}
+                            onClick={() => setSelectionModalOpen(true)}
+                        >
+                            {selectionsLoading ? 'Загрузка...' : 'Выбрать пункты программы'}
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {selectionsError && (
+                <p role="alert" className="public-event__error">
+                    {selectionsError}
+                </p>
+            )}
+
+            {/* Основное содержимое */}
+
+            <div className="public-event__content">
+                {/* О мероприятии */}
+
+                {event.description && (
+                    <section className="public-event__panel">
+                        <h2>О мероприятии</h2>
+
+                        <p className="public-event__description">{event.description}</p>
+                    </section>
+                )}
+
+                {/* Общее расписание */}
+
+                {commonSchedule.length > 0 && (
+                    <section className="public-event__panel">
+                        <h2>Общее расписание</h2>
+
+                        <Schedule items={commonSchedule} />
+                    </section>
+                )}
+
+                {/* Программы мероприятия */}
+
+                <section className="public-event__panel">
+                    <h2>Программы мероприятия</h2>
+
+                    {isUser && registered && (
+                        <label className="public-event__filter">
+                            <input type="checkbox" checked={onlySelected} disabled={selectionsLoading || Boolean(selectionsError)} onChange={(event) => setOnlySelected(event.target.checked)} />
+                            Только выбранные мной пункты
+                        </label>
                     )}
 
-                    <div className="public-event__day-content">
-                        {visibleSchedule.length > 0 ? (
-                            <div className="public-event__schedule-list">
-                                {visibleSchedule.map((slot) => (
-                                    <article className="public-event__schedule-item" key={slot.key}>
-                                        <header className="public-event__slot-header">
-                                            <div className="public-event__schedule-time">
-                                                <Clock size={16} />
-                                                {formatTimeRange(slot.startTime, slot.endTime)}
-                                            </div>
-
-                                            {slot.name && <h3 className="public-event__slot-name">{slot.name}</h3>}
-                                        </header>
-
-                                        {slot.locationPlace?.location && (
-                                            <div className="public-event__location">
-                                                <MapPin size={14} />
-                                                {getLocationLabel(slot.locationPlace.location)}
-                                            </div>
-                                        )}
-
-                                        {slot.programs.length > 0 && (
-                                            <div className="public-event__programs-grid">
-                                                {slot.programs.map((program) => (
-                                                    <div key={`${slot.key}:${program.programId}`} className="public-event__program-card">
-                                                        <h4>{program.name}</h4>
-
-                                                        {program.description && <p>{program.description}</p>}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </article>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="public-event__empty">
-                                <h2>На этот день пока ничего нет</h2>
-                            </div>
-                        )}
+                    <div className="public-event__program-list">
+                        {visiblePrograms.map((program, index) => (
+                            <ProgramCard key={program.programId ?? index} program={program} index={programs.indexOf(program)} selectedItems={selectedItems} onlySelected={showOnlySelected} />
+                        ))}
                     </div>
-                </section>
-            )}
 
-            {dates.length === 0 && (
-                <section className="public-event__empty">
-                    <h2>Программа ещё формируется</h2>
+                    {!visiblePrograms.length && (
+                        <div className="public-event__schedule-empty">
+                            <p>{showOnlySelected ? 'Вы пока не выбрали пункты программы' : 'Программы ещё формируются'}</p>
+                        </div>
+                    )}
                 </section>
-            )}
+            </div>
+
+            {/* Модальное окно выбора пунктов */}
 
             {selectionModalOpen && registered && isUser && (
                 <Selection eventId={id} slots={selectableSlots} selectedItems={selectedItems} onClose={() => setSelectionModalOpen(false)} onSaved={setSelectedItems} />

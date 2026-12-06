@@ -50,10 +50,7 @@ def normalize_activity_lists(cell) -> bool:
     if not group_found or not activities:
         return False
 
-    normalized_text = "\n".join(
-        f"{index}. {activity}"
-        for index, activity in enumerate(activities, start=1)
-    )
+    normalized_text = "\n".join(f"{index}. {activity}" for index, activity in enumerate(activities, start=1))
 
     if normalized_text == (cell.text or "").strip():
         return False
