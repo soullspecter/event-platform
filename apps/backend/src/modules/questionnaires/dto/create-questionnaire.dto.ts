@@ -19,8 +19,12 @@ class CreateQuestionDto {
     @MaxLength(1000)
     text: string;
 
-    @IsIn(['text', 'single_choice', 'multiple_choice'])
-    type: 'text' | 'single_choice' | 'multiple_choice';
+    @IsOptional()
+    @IsIn(['short_text', 'text'])
+    questionTextType?: 'short_text' | 'text';
+
+    @IsIn(['short_text', 'text', 'single_choice', 'multiple_choice'])
+    type: 'short_text' | 'text' | 'single_choice' | 'multiple_choice';
 
     @IsOptional()
     @IsBoolean()

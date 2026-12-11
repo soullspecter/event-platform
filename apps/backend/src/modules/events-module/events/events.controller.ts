@@ -18,41 +18,42 @@ export class EventsController {
 
     @Post('drafts')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     createDraft(@Req() req: AuthenticatedRequest, @Body() dto: SaveEventDto) {
         return this.eventsService.createDraft(req.user.userId, dto);
     }
 
     @Post(':id/publish')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     publish(@Param('id', ParseIntPipe) id: number) {
         return this.eventsService.publish(id);
     }
 
     @Patch(':id/draft')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     updateDraft(@Param('id', ParseIntPipe) id: number, @Body() dto: SaveEventDto) {
         return this.eventsService.updateEvent(id, dto);
     }
 
     @Get('drafts')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     findDrafts() {
         return this.eventsService.findDrafts();
     }
 
     @Get('mine')
-    @UseGuards(JwtAuthGuard)
-    findMine(@Req() req: AuthenticatedRequest) {
-        return this.eventsService.findMine(req.user.userId);
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin', 'employee')
+    findMine() {
+        return this.eventsService.findMine();
     }
 
     @Get(':id/manage')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     findForManagement(@Param('id', ParseIntPipe) id: number) {
         return this.eventsService.findForManagement(id);
     }
@@ -69,7 +70,7 @@ export class EventsController {
 
     @Delete(':id')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     remove(@Param('id', ParseIntPipe) id: number) {
         return this.eventsService.remove(id);
     }

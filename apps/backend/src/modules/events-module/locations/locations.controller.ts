@@ -13,7 +13,7 @@ export class LocationsController {
 
     @Post()
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     create(@Body() dto: SaveLocationDto) {
         return this.locationsService.create(dto);
     }
@@ -30,14 +30,14 @@ export class LocationsController {
 
     @Patch(':id')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     update(@Param('id', ParseIntPipe) id: number, @Body() dto: SaveLocationDto) {
         return this.locationsService.update(id, dto);
     }
 
     @Delete(':id')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     remove(@Param('id', ParseIntPipe) id: number) {
         return this.locationsService.remove(id);
     }

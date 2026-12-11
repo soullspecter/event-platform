@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, IsNull } from 'typeorm';
+import { and, eq, isNull } from 'drizzle-orm';
 
+import { DatabaseService, DrizzleExecutor } from '../../../config/database.service';
+import { locationPlaces } from '../../../../drizzle/schema';
 import { LocationsService } from '../locations/locations.service';
-import { LocationPlace } from './entity/location-place.entity';
-import { SaveLocationPlaceDto } from './dto/save-location-place.dto';
+import type { SaveLocationPlaceDto } from './dto/save-location-place.dto';
 
 export interface LocationSource {
     location?: SaveLocationPlaceDto | null;
@@ -11,41 +12,93 @@ export interface LocationSource {
 
 @Injectable()
 export class LocationPlacesService {
-    constructor(private readonly locationsService: LocationsService) {}
+    constructor(
+        private readonly database: DatabaseService,
+        private readonly locationsService: LocationsService,
+    ) {}
 
-    async resolveId(manager: EntityManager, source: LocationSource): Promise<number | null> {
+    async resolveIdDrizzle(source: LocationSource): Promise<number | null> {
+        return this.database.db.transaction((tx) => this.resolveIdDrizzleInTransaction(tx, source));
+    }
+
+    async resolveIdDrizzleInTransaction(tx: DrizzleExecutor, source: LocationSource): Promise<number | null> {
         const place = source.location;
-        if (!place) return null;
 
-        const places = manager.getRepository(LocationPlace);
+        if (!place) {
+            return null;
+        }
 
         if (place.locationPlaceId != null) {
-            const exists = await places.exists({ where: { locationPlaceId: place.locationPlaceId } });
-            if (!exists) throw new NotFoundException('Площадка не найдена');
-            return place.locationPlaceId;
+            const [existing] = await tx
+                .select({
+                    locationPlaceId: locationPlaces.locationPlaceId,
+                })
+                .from(locationPlaces)
+                .where(eq(locationPlaces.locationPlaceId, place.locationPlaceId))
+                .limit(1);
+
+            if (!existing) {
+                throw new NotFoundException('Площадка не найдена');
+            }
+
+            return existing.locationPlaceId;
         }
 
         const name = this.cleanText(place.name);
         const address = this.cleanText(place.address);
         const placeName = this.cleanText(place.place);
 
-        if (!name && !address && !placeName) return null;
-        if (!name && !address) throw new BadRequestException('Укажите название или адрес места');
+        if (!name && !address && !placeName) {
+            return null;
+        }
 
-        const location = await this.locationsService.findOrCreate(manager, { name, address });
+        if (!name && !address) {
+            throw new BadRequestException('Укажите название или адрес места');
+        }
 
-        const existing = await places.findOne({
-            where: { locationId: location.locationId, place: placeName ?? IsNull() },
+        const location = await this.locationsService.findOrCreateDrizzle(tx, {
+            name,
+            address,
         });
-        if (existing) return existing.locationPlaceId;
 
-        const created = await places.save(places.create({ locationId: location.locationId, place: placeName }));
-        return created.locationPlaceId;
+        const placeCondition = placeName === null ? isNull(locationPlaces.place) : eq(locationPlaces.place, placeName);
+
+        const [existingPlace] = await tx
+            .select({
+                locationPlaceId: locationPlaces.locationPlaceId,
+            })
+            .from(locationPlaces)
+            .where(and(eq(locationPlaces.locationId, location.locationId), placeCondition))
+            .limit(1);
+
+        if (existingPlace) {
+            return existingPlace.locationPlaceId;
+        }
+
+        const [createdPlace] = await tx
+            .insert(locationPlaces)
+            .values({
+                locationId: location.locationId,
+                place: placeName,
+            })
+            .returning({
+                locationPlaceId: locationPlaces.locationPlaceId,
+            });
+
+        if (!createdPlace) {
+            throw new BadRequestException('Не удалось создать площадку');
+        }
+
+        return createdPlace.locationPlaceId;
     }
 
     private cleanText(value: string | null | undefined): string | null {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
+
         const trimmed = value.trim();
+
         return trimmed.length > 0 ? trimmed : null;
     }
 }

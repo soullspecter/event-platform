@@ -9,7 +9,7 @@ import { ProgramsService } from './programs.service';
 
 @Controller('programs')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
+@Roles('admin', 'employee')
 export class ProgramsController {
     constructor(private readonly programsService: ProgramsService) {}
 

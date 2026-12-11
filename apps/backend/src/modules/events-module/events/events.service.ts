@@ -1,94 +1,60 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 
-import { CommonScheduleService } from '../common-schedule/common-schedule.service';
-import { Program } from '../programs/entity/program.entity';
+import { DatabaseService, DrizzleExecutor } from '../../../config/database.service';
+
+import { events, programs, programSchedule, scheduleItems } from '../../../../drizzle/schema';
+
 import { ProgramsService } from '../programs/programs.service';
+import { CommonScheduleService } from '../common-schedule/common-schedule.service';
 import { ScheduleService } from '../schedule/schedule.service';
-import { User } from '../../users/entity/user.entity';
 
 import { QuestionnairesService } from '../../questionnaires/questionnaires.service';
-import { Questionnaire } from '../../questionnaires/entities/questionnaire.entity';
 import { CertificatesService } from '../../certificates/certificates.service';
 
 import { SaveEventDto } from './dto/save-event.dto';
-import { Event } from './entity/event.entity';
+
+type EventRecord = typeof events.$inferSelect;
 
 @Injectable()
 export class EventsService {
     constructor(
-        private readonly dataSource: DataSource,
+        private readonly database: DatabaseService,
         private readonly programsService: ProgramsService,
         private readonly commonScheduleService: CommonScheduleService,
         private readonly scheduleService: ScheduleService,
         private readonly questionnairesService: QuestionnairesService,
         private readonly certificatesService: CertificatesService,
-
-        @InjectRepository(Event)
-        private readonly eventsRepository: Repository<Event>,
     ) {}
 
-    // Создание черновика мероприятия
-    async createDraft(userId: number, dto: SaveEventDto) {
-        return this.dataSource.transaction('READ COMMITTED', async (manager) => {
-            const user = await manager.getRepository(User).findOne({
-                where: { userId },
-            });
-
-            if (!user) {
-                throw new NotFoundException('Пользователь не найден');
-            }
-
+    async createDraft(_userId: number, dto: SaveEventDto) {
+        return this.database.db.transaction(async (tx) => {
             this.validateEventDates(dto.startDate, dto.endDate);
 
-            const event = manager.getRepository(Event).create({
-                title: dto.title ?? null,
-                description: dto.description ?? null,
-                startDate: dto.startDate ?? null,
-                endDate: dto.endDate ?? null,
-                status: 'draft',
-                createdBy: userId,
-                creator: user,
-            });
+            const [event] = await tx
+                .insert(events)
+                .values({
+                    title: dto.title ?? null,
+                    description: dto.description ?? null,
+                    startDate: dto.startDate ?? null,
+                    endDate: dto.endDate ?? null,
+                    status: 'draft',
+                })
+                .returning();
 
-            const saved = await manager.getRepository(Event).save(event);
-
-            // Сохранение программ
-            if (dto.programs !== undefined) {
-                await this.programsService.replaceForEvent(manager, saved, dto.programs);
+            if (!event) {
+                throw new BadRequestException('Не удалось создать мероприятие');
             }
 
-            // Сохранение общего расписания
-            if (dto.commonSchedule !== undefined) {
-                await this.commonScheduleService.replaceForEvent(manager, saved, dto.commonSchedule);
-            }
+            await this.replaceEventRelations(tx, event, dto);
 
-            // Сохранение анкет
-            if (dto.questionnaires !== undefined) {
-                await this.questionnairesService.replaceForEvent(manager, saved.eventId, dto.questionnaires);
-            }
-
-            if (dto.certificates !== undefined) {
-                await this.certificatesService.replaceForEvent(manager, saved.eventId, dto.certificates);
-            }
-
-            return this.buildEventDetails(manager, saved.eventId);
+            return this.buildEventDetails(tx, event.eventId);
         });
     }
 
-    // Обновление мероприятия
     async updateEvent(eventId: number, dto: SaveEventDto) {
-        return this.dataSource.transaction('READ COMMITTED', async (manager) => {
-            const repo = manager.getRepository(Event);
-
-            const event = await repo.findOne({
-                where: { eventId },
-            });
-
-            if (!event) {
-                throw new NotFoundException('Мероприятие не найдено');
-            }
+        return this.database.db.transaction(async (tx) => {
+            const event = await this.findEvent(tx, eventId);
 
             const nextStart = dto.startDate !== undefined ? dto.startDate : event.startDate;
 
@@ -96,237 +62,172 @@ export class EventsService {
 
             this.validateEventDates(nextStart, nextEnd);
 
-            // Отслеживаем изменения основных полей мероприятия
-            let eventChanged = false;
+            const values: Partial<typeof events.$inferInsert> = {};
 
             if (dto.title !== undefined) {
-                const value = dto.title ?? null;
-
-                if (event.title !== value) {
-                    event.title = value;
-                    eventChanged = true;
-                }
+                values.title = dto.title ?? null;
             }
 
             if (dto.description !== undefined) {
-                const value = dto.description ?? null;
-
-                if (event.description !== value) {
-                    event.description = value;
-                    eventChanged = true;
-                }
+                values.description = dto.description ?? null;
             }
 
             if (dto.startDate !== undefined) {
-                const value = dto.startDate ?? null;
-
-                if (event.startDate !== value) {
-                    event.startDate = value;
-                    eventChanged = true;
-                }
+                values.startDate = dto.startDate ?? null;
             }
 
             if (dto.endDate !== undefined) {
-                const value = dto.endDate ?? null;
-
-                if (event.endDate !== value) {
-                    event.endDate = value;
-                    eventChanged = true;
-                }
+                values.endDate = dto.endDate ?? null;
             }
 
-            // Сохраняем мероприятие только при наличии изменений
-            if (eventChanged) {
-                await repo.save(event);
+            if (Object.keys(values).length > 0) {
+                await tx.update(events).set(values).where(eq(events.eventId, eventId));
             }
 
-            // Обновление программ
-            if (dto.programs !== undefined) {
-                await this.programsService.replaceForEvent(manager, event, dto.programs);
-            }
+            const updatedEvent = {
+                ...event,
+                ...values,
+            };
 
-            // Обновление общего расписания
-            if (dto.commonSchedule !== undefined) {
-                await this.commonScheduleService.replaceForEvent(manager, event, dto.commonSchedule);
-            }
+            await this.replaceEventRelations(tx, updatedEvent, dto);
 
-            // Обновление анкет
-            if (dto.questionnaires !== undefined) {
-                await this.questionnairesService.replaceForEvent(manager, event.eventId, dto.questionnaires);
-            }
-
-            if (dto.certificates !== undefined) {
-                await this.certificatesService.replaceForEvent(manager, event.eventId, dto.certificates);
-            }
-
-            return this.buildEventDetails(manager, eventId);
+            return this.buildEventDetails(tx, eventId);
         });
     }
 
-    // Публикация мероприятия
     async publish(eventId: number) {
-        return this.dataSource.transaction(async (manager) => {
-            const repo = manager.getRepository(Event);
+        return this.database.db.transaction(async (tx) => {
+            const event = await this.findEvent(tx, eventId);
 
-            const event = await repo.findOne({
-                where: { eventId },
-            });
+            await this.validateForPublication(tx, event);
 
-            if (!event) {
-                throw new NotFoundException('Мероприятие не найдено');
-            }
-
-            // Проверяем данные даже при повторной публикации
-            await this.validateForPublication(manager, event);
-
-            // Не сохраняем повторно уже опубликованное мероприятие
             if (event.status !== 'published') {
-                event.status = 'published';
-                await repo.save(event);
+                await tx.update(events).set({ status: 'published' }).where(eq(events.eventId, eventId));
             }
 
-            return this.buildEventDetails(manager, eventId);
+            return this.buildEventDetails(tx, eventId);
         });
     }
 
-    // Все опубликованные мероприятия
     async findPublished() {
-        const events = await this.eventsRepository.find({
-            where: { status: 'published' },
-            order: { startDate: 'ASC' },
-        });
+        const rows = await this.database.db
+            .select({
+                eventId: events.eventId,
+            })
+            .from(events)
+            .where(eq(events.status, 'published'))
+            .orderBy(asc(events.startDate));
 
-        return this.mapDetails(events.map((event) => event.eventId));
+        return this.mapDetails(rows.map((row) => row.eventId));
     }
 
-    // Мероприятия текущего пользователя
-    async findMine(userId: number) {
-        const events = await this.eventsRepository.find({
-            where: { createdBy: userId },
-            order: { eventId: 'DESC' },
-        });
+    /**
+     * Персонального created_by больше нет.
+     * Все мероприятия доступны сотрудникам с правами управления.
+     */
+    async findMine() {
+        const rows = await this.database.db
+            .select({
+                eventId: events.eventId,
+            })
+            .from(events)
+            .orderBy(desc(events.eventId));
 
-        return this.mapDetails(events.map((event) => event.eventId));
+        return this.mapDetails(rows.map((row) => row.eventId));
     }
 
-    // Все черновики
     async findDrafts() {
-        const events = await this.eventsRepository.find({
-            where: { status: 'draft' },
-            order: { eventId: 'DESC' },
-        });
+        const rows = await this.database.db
+            .select({
+                eventId: events.eventId,
+            })
+            .from(events)
+            .where(eq(events.status, 'draft'))
+            .orderBy(desc(events.eventId));
 
-        return this.mapDetails(events.map((event) => event.eventId));
+        return this.mapDetails(rows.map((row) => row.eventId));
     }
 
-    // Получение мероприятия для административного редактирования
     async findForManagement(eventId: number) {
-        const event = await this.eventsRepository.findOne({
-            where: { eventId },
-        });
-
-        if (!event) {
-            throw new NotFoundException('Мероприятие не найдено');
-        }
-
-        return this.buildEventDetails(this.dataSource.manager, eventId);
+        return this.buildEventDetails(this.database.db, eventId);
     }
 
-    // Получение опубликованного мероприятия по ID
     async findPublishedById(eventId: number) {
-        const event = await this.eventsRepository.findOne({
-            where: {
-                eventId,
-                status: 'published',
-            },
-        });
+        const [event] = await this.database.db
+            .select({
+                eventId: events.eventId,
+            })
+            .from(events)
+            .where(and(eq(events.eventId, eventId), eq(events.status, 'published')))
+            .limit(1);
 
         if (!event) {
             throw new NotFoundException('Опубликованное мероприятие не найдено');
         }
 
-        return this.buildEventDetails(this.dataSource.manager, eventId);
+        return this.buildEventDetails(this.database.db, eventId);
     }
 
-    // Удаление мероприятия
     async remove(eventId: number) {
-        return this.dataSource.transaction('READ COMMITTED', async (manager) => {
-            const event = await manager.getRepository(Event).findOne({
-                where: { eventId },
-            });
+        try {
+            return await this.database.db.transaction(async (tx) => {
+                await this.findEvent(tx, eventId);
 
-            if (!event) {
-                throw new NotFoundException('Мероприятие не найдено');
-            }
+                const slotIds = await this.scheduleService.findEventSlotIds(tx, eventId);
 
-            try {
-                const slotIds = await this.scheduleService.findEventSlotIds(manager, eventId);
+                const [deleted] = await tx.delete(events).where(eq(events.eventId, eventId)).returning({
+                    eventId: events.eventId,
+                });
 
-                await manager.getRepository(Event).remove(event);
+                if (!deleted) {
+                    throw new NotFoundException('Мероприятие не найдено');
+                }
 
-                await this.scheduleService.removeOrphans(manager, slotIds);
+                await this.scheduleService.removeOrphans(tx, slotIds);
 
                 return {
                     message: 'Мероприятие успешно удалено',
                 };
-            } catch (error) {
-                if (error instanceof QueryFailedError) {
-                    const driverError = (
-                        error as QueryFailedError & {
-                            driverError?: { code?: string };
-                        }
-                    ).driverError;
-
-                    if (driverError?.code === '23503') {
-                        throw new ConflictException('Нельзя удалить мероприятие: существуют связанные записи');
-                    }
-                }
-
-                throw error;
+            });
+        } catch (error: unknown) {
+            if (this.getPostgresErrorCode(error) === '23503') {
+                throw new ConflictException('Нельзя удалить мероприятие: существуют связанные записи');
             }
-        });
+
+            throw error;
+        }
     }
 
-    // Получение подробностей нескольких мероприятий
+    private async replaceEventRelations(tx: DrizzleExecutor, event: EventRecord, dto: SaveEventDto): Promise<void> {
+        if (dto.programs !== undefined) {
+            await this.programsService.replaceForEvent(tx, event, dto.programs);
+        }
+
+        if (dto.commonSchedule !== undefined) {
+            await this.commonScheduleService.replaceForEvent(tx, event, dto.commonSchedule);
+        }
+
+        if (dto.questionnaires !== undefined) {
+            await this.questionnairesService.replaceForEvent(tx, event.eventId, dto.questionnaires);
+        }
+
+        if (dto.certificates !== undefined) {
+            await this.certificatesService.replaceForEvent(tx, event.eventId, dto.certificates);
+        }
+    }
+
     private async mapDetails(eventIds: number[]) {
-        return Promise.all(eventIds.map((id) => this.buildEventDetails(this.dataSource.manager, id)));
+        return Promise.all(eventIds.map((eventId) => this.buildEventDetails(this.database.db, eventId)));
     }
 
-    // Полная информация о мероприятии, включая анкеты
-    private async buildEventDetails(manager: EntityManager, eventId: number) {
-        const event = await manager.getRepository(Event).findOne({
-            where: { eventId },
-        });
+    private async buildEventDetails(executor: DrizzleExecutor, eventId: number) {
+        const event = await this.findEvent(executor, eventId);
 
-        if (!event) {
-            throw new NotFoundException('Мероприятие не найдено');
-        }
-
-        const { programs, commonScheduleByDate } = await this.scheduleService.buildSchedule(eventId, manager);
-
-        // Загружаем анкеты, вопросы и варианты ответов
-        const questionnaires = await manager.getRepository(Questionnaire).find({
-            where: { eventId },
-            relations: {
-                questions: {
-                    options: true,
-                },
-            },
-            order: {
-                questionnaireId: 'ASC',
-            },
-        });
-
-        // Сортируем вопросы и варианты ответов
-        for (const questionnaire of questionnaires) {
-            questionnaire.questions?.sort((a, b) => a.sortOrder - b.sortOrder);
-
-            for (const question of questionnaire.questions ?? []) {
-                question.options?.sort((a, b) => a.sortOrder - b.sortOrder);
-            }
-        }
-
-        const certificateTemplates = await this.certificatesService.findForEvent(manager, eventId);
+        const [schedule, questionnaires, certificateTemplates] = await Promise.all([
+            this.scheduleService.buildSchedule(eventId, executor),
+            this.questionnairesService.findForEvent(eventId, executor),
+            this.certificatesService.findForEvent(eventId, executor),
+        ]);
 
         return {
             eventId: event.eventId,
@@ -335,23 +236,30 @@ export class EventsService {
             startDate: event.startDate,
             endDate: event.endDate,
             status: event.status,
-            createdBy: event.createdBy,
-            programs,
-            commonScheduleByDate,
+            programs: schedule.programs,
+            commonScheduleByDate: schedule.commonScheduleByDate,
             questionnaires,
             certificateTemplates,
         };
     }
 
-    // Проверка дат мероприятия
-    private validateEventDates(startDate?: string | null, endDate?: string | null) {
+    private async findEvent(executor: DrizzleExecutor, eventId: number): Promise<EventRecord> {
+        const [event] = await executor.select().from(events).where(eq(events.eventId, eventId)).limit(1);
+
+        if (!event) {
+            throw new NotFoundException('Мероприятие не найдено');
+        }
+
+        return event;
+    }
+
+    private validateEventDates(startDate?: string | null, endDate?: string | null): void {
         if (startDate && endDate && endDate < startDate) {
             throw new BadRequestException('Дата окончания не может быть раньше даты начала');
         }
     }
 
-    // Проверка данных перед публикацией
-    private async validateForPublication(manager: EntityManager, event: Event) {
+    private async validateForPublication(executor: DrizzleExecutor, event: EventRecord): Promise<void> {
         if (!event.title?.trim()) {
             throw new BadRequestException('Укажите название');
         }
@@ -370,31 +278,46 @@ export class EventsService {
 
         this.validateEventDates(event.startDate, event.endDate);
 
-        const programs = await manager.getRepository(Program).find({
-            where: { eventId: event.eventId },
-            relations: {
-                programSchedules: {
-                    scheduleItem: true,
-                },
-            },
-        });
+        const eventPrograms = await executor.select().from(programs).where(eq(programs.eventId, event.eventId)).orderBy(asc(programs.programId));
 
-        if (programs.length === 0) {
+        if (eventPrograms.length === 0) {
             throw new BadRequestException('Добавьте хотя бы одну программу');
         }
 
-        for (const program of programs) {
+        const links = await executor
+            .select({
+                programId: programSchedule.programId,
+                scheduleItemId: scheduleItems.scheduleItemId,
+                itemDate: scheduleItems.itemDate,
+                startTime: scheduleItems.startTime,
+                endTime: scheduleItems.endTime,
+            })
+            .from(programSchedule)
+            .innerJoin(programs, eq(programs.programId, programSchedule.programId))
+            .innerJoin(scheduleItems, eq(scheduleItems.scheduleItemId, programSchedule.scheduleItemId))
+            .where(eq(programs.eventId, event.eventId));
+
+        const linksByProgram = new Map<number, typeof links>();
+
+        for (const link of links) {
+            const current = linksByProgram.get(link.programId) ?? [];
+
+            current.push(link);
+            linksByProgram.set(link.programId, current);
+        }
+
+        for (const program of eventPrograms) {
             if (!program.name?.trim()) {
                 throw new BadRequestException('У каждой программы должно быть название');
             }
 
-            if (program.programSchedules.length === 0) {
+            const programLinks = linksByProgram.get(program.programId) ?? [];
+
+            if (programLinks.length === 0) {
                 throw new BadRequestException(`Программа "${program.name}" должна содержать хотя бы один пункт расписания`);
             }
 
-            for (const link of program.programSchedules) {
-                const item = link.scheduleItem;
-
+            for (const item of programLinks) {
                 if (!item.itemDate) {
                     throw new BadRequestException('Укажите дату каждого пункта расписания');
                 }
@@ -418,10 +341,27 @@ export class EventsService {
         }
     }
 
-    // Перевод времени в секунды
     private timeToSeconds(time: string): number {
-        const [h, m, s = '0'] = time.split(':');
+        const [hours, minutes, seconds = '0'] = time.split(':');
 
-        return Number(h) * 3600 + Number(m) * 60 + Number(s);
+        return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+    }
+
+    private getPostgresErrorCode(error: unknown): string | undefined {
+        let current: unknown = error;
+
+        while (typeof current === 'object' && current !== null) {
+            if ('code' in current && typeof current.code === 'string') {
+                return current.code;
+            }
+
+            if (!('cause' in current)) {
+                break;
+            }
+
+            current = current.cause;
+        }
+
+        return undefined;
     }
 }

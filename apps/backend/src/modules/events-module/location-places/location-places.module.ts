@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { DatabaseModule } from '../../../config/database.module';
 import { LocationsModule } from '../locations/locations.module';
-import { LocationPlace } from './entity/location-place.entity';
 import { LocationPlacesService } from './location-places.service';
 
 @Module({
-    imports: [TypeOrmModule.forFeature([LocationPlace]), LocationsModule],
+    imports: [DatabaseModule, LocationsModule],
     providers: [LocationPlacesService],
     exports: [LocationPlacesService],
 })

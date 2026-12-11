@@ -1,43 +1,36 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
 
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
-import { ProgramSelection } from './entities/program-selection.entity';
-import { Registration } from '../registrations/entities/registration.entity';
-import { ProgramSchedule } from '../events-module/program-schedule/entity/program-schedule.entity';
+import { DatabaseService } from '../../config/database.service';
+import { locationPlaces, locations, programSchedule, programs, programSelections, registrations, scheduleItems } from '../../../drizzle/schema';
 
 @Injectable()
 export class ProgramSelectionsService {
-    constructor(
-        @InjectRepository(ProgramSelection)
-        private readonly selectionRepo: Repository<ProgramSelection>,
-
-        @InjectRepository(Registration)
-        private readonly registrationRepo: Repository<Registration>,
-
-        @InjectRepository(ProgramSchedule)
-        private readonly programScheduleRepo: Repository<ProgramSchedule>,
-    ) {}
+    constructor(private readonly database: DatabaseService) {}
 
     async findMine(userId: number, eventId: number) {
         const registration = await this.getRegistration(userId, eventId);
 
-        const selections = await this.selectionRepo.find({
-            where: {
-                registrationId: registration.registrationId,
-            },
-            relations: {
-                scheduleItem: {
-                    locationPlace: {
-                        location: true,
-                    },
-                },
-            },
-        });
+        const rows = await this.database.db
+            .select({
+                scheduleItem: scheduleItems,
+                locationPlace: locationPlaces,
+                location: locations,
+            })
+            .from(programSelections)
+            .innerJoin(scheduleItems, eq(scheduleItems.scheduleItemId, programSelections.scheduleItemId))
+            .leftJoin(locationPlaces, eq(locationPlaces.locationPlaceId, scheduleItems.locationPlaceId))
+            .leftJoin(locations, eq(locations.locationId, locationPlaces.locationId))
+            .where(eq(programSelections.registrationId, registration.registrationId));
 
-        return selections.map((selection) => ({
-            ...selection.scheduleItem,
+        return rows.map((row) => ({
+            ...row.scheduleItem,
+            locationPlace: row.locationPlace
+                ? {
+                      ...row.locationPlace,
+                      location: row.location,
+                  }
+                : null,
             selected: true,
         }));
     }
@@ -47,23 +40,19 @@ export class ProgramSelectionsService {
 
         await this.checkScheduleItem(eventId, scheduleItemId);
 
-        const selection = this.selectionRepo.create({
-            registrationId: registration.registrationId,
-            scheduleItemId,
-        });
+        const [selection] = await this.database.db
+            .insert(programSelections)
+            .values({
+                registrationId: registration.registrationId,
+                scheduleItemId,
+            })
+            .onConflictDoNothing()
+            .returning({
+                scheduleItemId: programSelections.scheduleItemId,
+            });
 
-        try {
-            await this.selectionRepo.insert(selection);
-        } catch (error) {
-            const pgError = error as {
-                driverError?: { code?: string };
-            };
-
-            if (pgError.driverError?.code === '23505') {
-                throw new ConflictException('Пункт расписания уже выбран');
-            }
-
-            throw error;
+        if (!selection) {
+            throw new ConflictException('Пункт расписания уже выбран');
         }
 
         return {
@@ -72,16 +61,17 @@ export class ProgramSelectionsService {
         };
     }
 
-    // Отменить выбор пункта
     async unselect(userId: number, eventId: number, scheduleItemId: number) {
         const registration = await this.getRegistration(userId, eventId);
 
-        const result = await this.selectionRepo.delete({
-            registrationId: registration.registrationId,
-            scheduleItemId,
-        });
+        const deleted = await this.database.db
+            .delete(programSelections)
+            .where(and(eq(programSelections.registrationId, registration.registrationId), eq(programSelections.scheduleItemId, scheduleItemId)))
+            .returning({
+                scheduleItemId: programSelections.scheduleItemId,
+            });
 
-        if (!result.affected) {
+        if (deleted.length === 0) {
             throw new NotFoundException('Выбор пункта расписания не найден');
         }
 
@@ -91,14 +81,12 @@ export class ProgramSelectionsService {
         };
     }
 
-    // Проверить регистрацию участника
     private async getRegistration(userId: number, eventId: number) {
-        const registration = await this.registrationRepo.findOne({
-            where: {
-                userId,
-                eventId,
-            },
-        });
+        const [registration] = await this.database.db
+            .select()
+            .from(registrations)
+            .where(and(eq(registrations.userId, userId), eq(registrations.eventId, eventId)))
+            .limit(1);
 
         if (!registration) {
             throw new ConflictException('Для выбора пунктов необходимо зарегистрироваться на мероприятие');
@@ -107,18 +95,15 @@ export class ProgramSelectionsService {
         return registration;
     }
 
-    // Проверить принадлежность пункта расписания мероприятию
-    private async checkScheduleItem(eventId: number, scheduleItemId: number) {
-        const item = await this.programScheduleRepo
-            .createQueryBuilder('ps')
-            .innerJoin('ps.program', 'p')
-            .where('ps.scheduleItemId = :scheduleItemId', {
-                scheduleItemId,
+    private async checkScheduleItem(eventId: number, scheduleItemId: number): Promise<void> {
+        const [item] = await this.database.db
+            .select({
+                scheduleItemId: programSchedule.scheduleItemId,
             })
-            .andWhere('p.eventId = :eventId', {
-                eventId,
-            })
-            .getOne();
+            .from(programSchedule)
+            .innerJoin(programs, eq(programs.programId, programSchedule.programId))
+            .where(and(eq(programSchedule.scheduleItemId, scheduleItemId), eq(programs.eventId, eventId)))
+            .limit(1);
 
         if (!item) {
             throw new NotFoundException('Пункт расписания не найден у этого мероприятия');

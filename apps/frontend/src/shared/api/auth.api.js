@@ -1,49 +1,17 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+import { apiRequest, clearLocalSession, getAccessToken, restoreAccessToken, setAccessToken } from './apiClient.js';
 
-const TOKEN_KEY = 'access_token';
 const USER_KEY = 'user';
+let restorePromise = null;
+let sessionReady = false;
+const sessionListeners = new Set();
 
-async function request(path, { method = 'GET', body, token } = {}) {
-    const headers = {
-        Accept: 'application/json',
-    };
+function notifySession() {
+    sessionListeners.forEach((listener) => listener());
+}
 
-    if (body !== undefined) {
-        headers['Content-Type'] = 'application/json';
-    }
-
-    if (token) {
-        headers.Authorization = `Bearer ${token}`;
-    }
-
-    let response;
-
-    try {
-        response = await fetch(`${API_URL}${path}`, {
-            method,
-            headers,
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-    } catch {
-        throw new Error('Не удалось подключиться к серверу. Проверь, запущен ли backend.');
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-    let data;
-
-    try {
-        data = contentType.includes('application/json') ? await response.json() : await response.text();
-    } catch {
-        throw new Error('Сервер вернул некорректный ответ.');
-    }
-
-    if (!response.ok) {
-        const message = typeof data === 'string' ? data : Array.isArray(data?.message) ? data.message.join(' ') : data?.message || data?.error;
-
-        throw new Error(message || `Ошибка сервера: ${response.status}`);
-    }
-
-    return data;
+function setSessionReady(value) {
+    sessionReady = value;
+    notifySession();
 }
 
 function saveSession(data) {
@@ -51,17 +19,15 @@ function saveSession(data) {
         throw new Error('Сервер вернул неожиданный ответ авторизации.');
     }
 
-    sessionStorage.setItem(TOKEN_KEY, data.accessToken);
+    setAccessToken(data.accessToken);
     sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
-
+    setSessionReady(true);
     return data;
 }
 
 function getUser() {
     const value = sessionStorage.getItem(USER_KEY);
-
     if (!value) return null;
-
     try {
         return JSON.parse(value);
     } catch {
@@ -70,61 +36,140 @@ function getUser() {
     }
 }
 
+function registrationPayload(form) {
+    return {
+        email: String(form.email || '').trim(),
+        firstName: String(form.firstName || '').trim(),
+        lastName: String(form.lastName || '').trim(),
+        middleName: String(form.middleName || '').trim() || undefined,
+        birthDate: form.birthDate,
+        password: form.password,
+    };
+}
+
 export const authApi = {
     async register(form) {
-        const data = await request('/auth/register', {
-            method: 'POST',
-            body: {
-                email: form.email.trim(),
-                firstName: form.firstName.trim(),
-                lastName: form.lastName.trim(),
-                middleName: form.middleName?.trim() || undefined,
-                birthDate: form.birthDate,
-                password: form.password,
-            },
-        });
+        return saveSession(
+            await apiRequest('/auth/register', {
+                method: 'POST',
+                body: registrationPayload(form),
+                auth: false,
+            }),
+        );
+    },
 
-        return saveSession(data);
+    async registerAdmin(form) {
+        return saveSession(
+            await apiRequest('/auth/register-admin', {
+                method: 'POST',
+                body: registrationPayload(form),
+            }),
+        );
+    },
+
+    async registerEmployee(form) {
+        return saveSession(
+            await apiRequest('/auth/register-employee', {
+                method: 'POST',
+                body: registrationPayload(form),
+            }),
+        );
+    },
+
+    createModeratorInvitation(eventId) {
+        return apiRequest('/auth/moderator-invitations', {
+            method: 'POST',
+            body: eventId == null ? {} : { eventId: Number(eventId) },
+        });
+    },
+
+    getModeratorInvitation(invitationToken) {
+        return apiRequest(`/auth/moderator-invitations/${encodeURIComponent(invitationToken)}`, {
+            auth: false,
+        });
+    },
+
+    cancelModeratorInvitation(invitationId) {
+        return apiRequest(`/auth/moderator-invitations/${encodeURIComponent(invitationId)}/cancel`, {
+            method: 'POST',
+        });
+    },
+
+    async registerModeratorInvitation(invitationToken, form) {
+        return saveSession(await apiRequest(`/auth/moderator-invitations/${encodeURIComponent(invitationToken)}/register`, { method: 'POST', body: registrationPayload(form), auth: false }));
     },
 
     async login(form) {
-        const data = await request('/auth/login', {
-            method: 'POST',
-            body: {
-                email: form.email.trim(),
-                password: form.password,
-            },
-        });
-
-        return saveSession(data);
+        return saveSession(
+            await apiRequest('/auth/login', {
+                method: 'POST',
+                body: { email: String(form.email || '').trim(), password: form.password },
+                auth: false,
+            }),
+        );
     },
 
     async getProfile() {
-        const token = sessionStorage.getItem(TOKEN_KEY);
-
-        if (!token) {
-            throw new Error('Необходимо войти в аккаунт.');
-        }
-
-        const data = await request('/auth/profile', { token });
-
-        if (!data?.user) {
-            throw new Error('Backend не вернул данные пользователя.');
-        }
-
+        const data = await apiRequest('/auth/profile');
+        if (!data?.user) throw new Error('Backend не вернул данные пользователя.');
         sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
-
         return data.user;
     },
 
+    async restoreSession() {
+        if (restorePromise) return restorePromise;
+        restorePromise = (async () => {
+            try {
+                const token = await restoreAccessToken();
+                if (!token) {
+                    clearLocalSession();
+                    return null;
+                }
+                const user = await this.getProfile();
+                setSessionReady(true);
+                return user;
+            } catch {
+                clearLocalSession();
+                return null;
+            } finally {
+                setSessionReady(true);
+                restorePromise = null;
+            }
+        })();
+        return restorePromise;
+    },
+
     getToken() {
-        return sessionStorage.getItem(TOKEN_KEY);
+        return getAccessToken();
     },
 
     getUser,
 
-    logout() {
-        sessionStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(USER_KEY);
+    setUser(user) {
+        if (user) sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+        else sessionStorage.removeItem(USER_KEY);
+        notifySession();
+    },
+
+    isSessionReady() {
+        return sessionReady;
+    },
+
+    subscribeSession(listener) {
+        sessionListeners.add(listener);
+        return () => sessionListeners.delete(listener);
+    },
+
+    async logout() {
+        try {
+            await apiRequest('/auth/logout', {
+                method: 'POST',
+                auth: false,
+                retryAuth: false,
+            });
+        } finally {
+            clearLocalSession();
+            setSessionReady(true);
+        }
     },
 };

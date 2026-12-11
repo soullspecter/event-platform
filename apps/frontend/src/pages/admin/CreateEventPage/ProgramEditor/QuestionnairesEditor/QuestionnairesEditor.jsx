@@ -9,12 +9,19 @@ import '../QuestionnairesEditor/QuestionnairesEditor.scss';
 const QUESTIONNAIRE_TIME_ZONE = 'Asia/Yekaterinburg';
 const YEKATERINBURG_OFFSET = '+05:00';
 
+const TEXT_QUESTION_TYPES = ['short_text', 'text'];
+
+const QUESTION_TEXT_TYPES = ['short_text', 'text'];
+
+const ANSWER_TYPES = ['short_text', 'text', 'single_choice', 'multiple_choice'];
+
 function createEmptyQuestion() {
     return {
         clientId: createClientId('question'),
         questionId: null,
         text: '',
-        type: 'text',
+        questionTextType: 'short_text',
+        type: 'short_text',
         isRequired: false,
         options: [],
     };
@@ -77,30 +84,39 @@ function normalizeQuestionnaire(questionnaire) {
         availableFrom: questionnaire.availableFrom || null,
         availableUntil: questionnaire.availableUntil || null,
 
-        questions: (questionnaire.questions || []).map((question) => ({
-            clientId: question.clientId || createClientId('question'),
+        questions: (questionnaire.questions || []).map((question) => {
+            const type = question.type === 'long_text' ? 'text' : ANSWER_TYPES.includes(question.type) ? question.type : 'short_text';
 
-            questionId: question.questionId ?? null,
-            text: question.text || '',
-            type: question.type || 'text',
-            isRequired: question.isRequired ?? false,
+            const questionTextType = QUESTION_TEXT_TYPES.includes(question.questionTextType) ? question.questionTextType : 'short_text';
 
-            options: (question.options || []).map((option) => {
-                if (typeof option === 'string') {
-                    return {
-                        clientId: createClientId('option'),
-                        text: option,
-                    };
-                }
+            return {
+                clientId: question.clientId || createClientId('question'),
 
-                return {
-                    clientId: option.clientId || createClientId('option'),
-                    optionId: option.optionId ?? null,
-                    text: option.text ?? option.optionText ?? '',
-                    sortOrder: option.sortOrder,
-                };
-            }),
-        })),
+                questionId: question.questionId ?? null,
+                text: question.text || '',
+                questionTextType,
+                type,
+                isRequired: question.isRequired ?? false,
+
+                options: TEXT_QUESTION_TYPES.includes(type)
+                    ? []
+                    : (question.options || []).map((option) => {
+                          if (typeof option === 'string') {
+                              return {
+                                  clientId: createClientId('option'),
+                                  text: option,
+                              };
+                          }
+
+                          return {
+                              clientId: option.clientId || createClientId('option'),
+                              optionId: option.optionId ?? null,
+                              text: option.text ?? option.optionText ?? '',
+                              sortOrder: option.sortOrder,
+                          };
+                      }),
+            };
+        }),
     };
 }
 
@@ -159,24 +175,36 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
         });
     }
 
+    // Тип ответа участника.
+    // Для текстовых ответов варианты выбора не нужны.
     function changeQuestionType(questionId, type) {
         const question = selectedQuestionnaire?.questions.find((item) => item.clientId === questionId);
 
-        if (!question) return;
+        if (!question || !ANSWER_TYPES.includes(type)) return;
+
+        const isTextType = TEXT_QUESTION_TYPES.includes(type);
 
         updateQuestion(questionId, {
             type,
-            options:
-                type === 'text'
-                    ? []
-                    : question.options.length
-                      ? question.options
-                      : [
-                            {
-                                clientId: createClientId('option'),
-                                text: '',
-                            },
-                        ],
+            options: isTextType
+                ? []
+                : question.options.length
+                  ? question.options
+                  : [
+                        {
+                            clientId: createClientId('option'),
+                            text: '',
+                        },
+                    ],
+        });
+    }
+
+    // Тип поля, в котором администратор вводит формулировку вопроса.
+    function changeQuestionTextType(questionId, questionTextType) {
+        if (!QUESTION_TEXT_TYPES.includes(questionTextType)) return;
+
+        updateQuestion(questionId, {
+            questionTextType,
         });
     }
 
@@ -392,27 +420,59 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
                                         </button>
                                     </div>
 
+                                    {/* Настройка поля ввода формулировки */}
+                                    <div className="questionnaires-edit-form__settings">
+                                        <label className="field">
+                                            <span>Поле ввода формулировки вопроса</span>
+
+                                            <select value={question.questionTextType || 'short_text'} onChange={(event) => changeQuestionTextType(question.clientId, event.target.value)}>
+                                                <option value="short_text">Короткий текст (input)</option>
+
+                                                <option value="text">Развёрнутый текст (textarea)</option>
+                                            </select>
+                                        </label>
+                                    </div>
+
+                                    {/* Сам текст вопроса */}
                                     <label className="field">
                                         <span>Текст вопроса</span>
 
-                                        <input
-                                            maxLength={1000}
-                                            value={question.text ?? ''}
-                                            onChange={(event) =>
-                                                updateQuestion(question.clientId, {
-                                                    text: event.target.value,
-                                                })
-                                            }
-                                            placeholder="Введите формулировку вопроса"
-                                        />
+                                        {question.questionTextType === 'text' ? (
+                                            <textarea
+                                                rows={4}
+                                                maxLength={1000}
+                                                value={question.text ?? ''}
+                                                onChange={(event) =>
+                                                    updateQuestion(question.clientId, {
+                                                        text: event.target.value,
+                                                    })
+                                                }
+                                                placeholder="Введите формулировку вопроса"
+                                            />
+                                        ) : (
+                                            <input
+                                                type="text"
+                                                maxLength={1000}
+                                                value={question.text ?? ''}
+                                                onChange={(event) =>
+                                                    updateQuestion(question.clientId, {
+                                                        text: event.target.value,
+                                                    })
+                                                }
+                                                placeholder="Введите формулировку вопроса"
+                                            />
+                                        )}
                                     </label>
 
+                                    {/* Тип ответа участника */}
                                     <div className="questionnaires-edit-form__settings">
                                         <label className="field">
-                                            <span>Тип ответа</span>
+                                            <span>Тип ответа участника</span>
 
                                             <select value={question.type} onChange={(event) => changeQuestionType(question.clientId, event.target.value)}>
-                                                <option value="text">Свободный текст</option>
+                                                <option value="short_text">Короткий текст (input)</option>
+
+                                                <option value="text">Развёрнутый текст (textarea)</option>
 
                                                 <option value="single_choice">Один вариант ответа</option>
 
@@ -434,7 +494,7 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
                                         </label>
                                     </div>
 
-                                    {question.type !== 'text' && (
+                                    {(question.type === 'single_choice' || question.type === 'multiple_choice') && (
                                         <div className="questionnaires-edit-form__options">
                                             <div className="questionnaires-edit-form__options-heading">
                                                 <ListChecks size={17} />

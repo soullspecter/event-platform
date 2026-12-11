@@ -7,48 +7,26 @@
     min-height: 80px;
     align-items: center;
     gap: 48px;
-
     padding: 14px 56px;
-    border-bottom: 0;
 
-    background: rgb(255 255 255 / 90%);
-    box-shadow: 0 10px 30px rgb(6 62 140 / 10%);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-
-    /* акцентная линия по нижней кромке шапки */
-    &::after {
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        height: 3px;
-
-        background: var(--gradient-line);
-        content: '';
-        pointer-events: none;
-    }
+    background: rgb(255 250 240 / 95%);
+    backdrop-filter: blur(16px);
 
     &__brand {
         display: inline-flex;
-        flex: 0 0 auto;
+        flex-shrink: 0;
         align-items: center;
         gap: 11px;
-
-        color: var(--color-text);
+        color: var(--color-brand);
         text-decoration: none;
     }
 
     &__brand-name {
+        color: var(--color-brand);
         font-family: var(--font-family-heading);
         font-size: 26px;
         font-weight: 800;
         letter-spacing: -1px;
-
-        color: transparent;
-        background: linear-gradient(100deg, #0058a4 10%, #0a78e8 55%, #19b8ff 100%);
-        background-clip: text;
-        -webkit-background-clip: text;
     }
 
     &__nav {
@@ -63,9 +41,8 @@
         min-height: 44px;
         align-items: center;
         gap: 10px;
-
         padding: 0 16px;
-        border-radius: 14px;
+        border-radius: var(--radius-md);
 
         color: var(--color-text-secondary);
         font-size: var(--font-size-sm);
@@ -79,25 +56,25 @@
 
         &:hover {
             background: var(--gradient-soft);
-            color: var(--color-primary-hover);
+            color: var(--color-primary);
         }
 
         &--active,
         &--active:hover {
-            background: var(--gradient-primary);
+            background: var(--color-primary);
             box-shadow: var(--shadow-primary);
             color: #fff;
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(10 104 216 / 35%);
+            outline: 3px solid var(--color-accent);
             outline-offset: 3px;
         }
     }
 
     &__actions {
         display: flex;
-        flex: 0 0 auto;
+        flex-shrink: 0;
         align-items: center;
         justify-content: flex-end;
         gap: 12px;
@@ -108,7 +85,6 @@
         min-width: 0;
         align-items: center;
         gap: 10px;
-
         padding: 7px 12px 7px 7px;
         border: 1px solid var(--color-border);
         border-radius: 999px;
@@ -130,7 +106,7 @@
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(10 104 216 / 35%);
+            outline: 3px solid var(--color-accent);
             outline-offset: 3px;
         }
     }
@@ -139,12 +115,12 @@
         display: grid;
         width: 34px;
         height: 34px;
-        flex: 0 0 34px;
+        flex-shrink: 0;
         place-items: center;
-
         border-radius: 50%;
-        background: var(--gradient-primary);
-        color: #ffffff;
+
+        background: var(--color-navy);
+        color: var(--color-background);
         font-size: 12px;
         font-weight: 800;
     }
@@ -155,14 +131,13 @@
         align-items: center;
         justify-content: center;
         gap: 9px;
-
         padding: 0 20px;
         border: 1px solid transparent;
-        border-radius: 14px;
+        border-radius: var(--radius-md);
 
-        background: var(--gradient-primary);
-        box-shadow: 0 6px 18px rgb(10 104 216 / 35%);
-        color: #ffffff;
+        background: var(--color-primary);
+        box-shadow: var(--shadow-primary);
+        color: #fff;
 
         font-family: inherit;
         font-size: var(--font-size-sm);
@@ -171,14 +146,12 @@
         cursor: pointer;
 
         transition:
-            transform var(--transition-fast),
-            box-shadow var(--transition-fast),
-            filter var(--transition-fast);
+            background var(--transition-fast),
+            transform var(--transition-fast);
 
         &:hover {
+            background: var(--color-primary-hover);
             transform: translateY(-1px);
-            box-shadow: var(--shadow-primary);
-            filter: saturate(1.08);
         }
 
         &:active {
@@ -186,22 +159,21 @@
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(10 104 216 / 35%);
+            outline: 3px solid var(--color-accent);
             outline-offset: 3px;
         }
     }
 
     &__sidebar-toggle {
-        display: inline-grid;
+        display: grid;
         width: 44px;
         height: 44px;
         place-items: center;
-
         border: 1px solid var(--color-border);
-        border-radius: 14px;
+        border-radius: var(--radius-md);
 
         background: var(--color-surface);
-        color: var(--color-text-secondary);
+        color: var(--color-text);
         cursor: pointer;
 
         transition:
@@ -212,11 +184,11 @@
         &:hover {
             border-color: var(--color-primary);
             background: var(--color-primary-soft);
-            color: var(--color-primary-hover);
+            color: var(--color-primary);
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(10 104 216 / 35%);
+            outline: 3px solid var(--color-accent);
             outline-offset: 3px;
         }
     }
@@ -248,31 +220,28 @@
         }
 
         &__profile-link {
-            gap: 0;
             padding: 4px;
-        }
-        &__profile-link > span:last-child {
-            display: none;
+
+            span:last-child {
+                display: none;
+            }
         }
 
         &__profile-avatar {
             width: 32px;
             height: 32px;
-            flex-basis: 32px;
         }
 
         &__login {
             min-height: 40px;
             gap: 7px;
             padding: 0 12px;
-            border-radius: 12px;
             font-size: 12px;
         }
 
         &__sidebar-toggle {
             width: 40px;
             height: 40px;
-            border-radius: 12px;
         }
     }
 }
@@ -286,6 +255,7 @@
         &__brand-name {
             font-size: 19px;
         }
+
         &__nav {
             gap: 4px;
         }
@@ -299,6 +269,7 @@
         &__actions {
             gap: 6px;
         }
+
         &__login {
             gap: 5px;
             padding: 0 9px;

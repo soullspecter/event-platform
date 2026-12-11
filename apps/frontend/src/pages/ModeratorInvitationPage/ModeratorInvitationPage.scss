@@ -1,0 +1,17 @@
+.moderator-invite { min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; background: var(--gradient-page); color: var(--color-text); }
+.moderator-invite__card { width: min(100%, 520px); padding: clamp(24px, 5vw, 42px); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-card); }
+.moderator-invite__icon { display:grid; place-items:center; width:58px; height:58px; margin-bottom:22px; border-radius:16px; background:var(--color-primary-soft); color:var(--color-primary); }
+.moderator-invite__eyebrow { color:var(--color-sky); font-size:11px; font-weight:800; letter-spacing:.14em; }
+.moderator-invite__card h1 { margin:8px 0; font-family:var(--font-family-heading); font-size:clamp(25px,4vw,32px); }
+.moderator-invite__card > p { margin:0 0 24px; color:var(--color-text-secondary); line-height:1.6; }
+.moderator-invite__form { display:grid; gap:14px; }
+.moderator-invite__form label { display:grid; gap:7px; font-size:13px; font-weight:700; }
+.moderator-invite__form label span { color:var(--color-text-secondary); font-weight:400; }
+.moderator-invite__form input { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:#fff; color:var(--color-text); font:inherit; font-weight:400; }
+.moderator-invite__form input:focus { outline:2px solid var(--color-primary-soft); border-color:var(--color-primary); }
+.moderator-invite__form button { min-height:48px; margin-top:5px; border:0; border-radius:var(--radius-md); background:var(--color-primary); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+.moderator-invite__form button:disabled { opacity:.6; cursor:wait; }
+.moderator-invite__error { margin:12px 0; padding:12px; border-radius:var(--radius-sm); background:#f7e9df; color:var(--color-danger); font-size:13px; }
+.moderator-invite__state { display:flex; align-items:center; gap:10px; color:var(--color-text-secondary); }
+.moderator-invite .spin { animation:invite-spin 1s linear infinite; }
+@keyframes invite-spin { to { transform:rotate(360deg); } }

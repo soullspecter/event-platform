@@ -18,21 +18,21 @@ export class CommonScheduleController {
 
     @Post()
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     create(@Param('eventId', ParseIntPipe) eventId: number, @Body() dto: SaveCommonScheduleItemDto) {
         return this.commonScheduleService.create(eventId, dto);
     }
 
     @Patch(':commonItemId')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     update(@Param('eventId', ParseIntPipe) eventId: number, @Param('commonItemId', ParseIntPipe) commonItemId: number, @Body() dto: SaveCommonScheduleItemDto) {
         return this.commonScheduleService.update(eventId, commonItemId, dto);
     }
 
     @Delete(':commonItemId')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     remove(@Param('eventId', ParseIntPipe) eventId: number, @Param('commonItemId', ParseIntPipe) commonItemId: number) {
         return this.commonScheduleService.remove(eventId, commonItemId);
     }

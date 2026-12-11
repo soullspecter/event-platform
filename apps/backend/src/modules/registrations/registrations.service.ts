@@ -1,49 +1,86 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, QueryFailedError } from 'typeorm';
-import { Registration } from './entities/registration.entity';
-import { Event } from '../events-module/events/entity/event.entity';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { eq, and } from 'drizzle-orm';
 
-type PgError = Error & { code?: string };
+import { DatabaseService } from '../../config/database.service';
+import { events, registrations } from '../../../drizzle/schema';
 
 @Injectable()
 export class RegistrationsService {
-    constructor(
-        @InjectRepository(Registration)
-        private readonly regRepo: Repository<Registration>,
-        @InjectRepository(Event)
-        private readonly eventRepo: Repository<Event>,
-    ) {}
+    constructor(private readonly database: DatabaseService) {}
 
-    async register(userId: number, eventId: number): Promise<Registration> {
-        const event = await this.eventRepo.findOne({
-            where: { eventId },
-            select: { eventId: true, status: true },
-        });
-        if (!event) throw new NotFoundException('Event not found');
+    async register(userId: number, eventId: number) {
+        const [event] = await this.database.db
+            .select({
+                eventId: events.eventId,
+                status: events.status,
+            })
+            .from(events)
+            .where(eq(events.eventId, eventId))
+            .limit(1);
+
+        if (!event) {
+            throw new NotFoundException('Event not found');
+        }
+
         if (event.status !== 'published') {
             throw new ConflictException('Registration is closed');
         }
 
         try {
-            const reg = this.regRepo.create({ userId, eventId, qrCodeId: null });
-            return await this.regRepo.save(reg);
-        } catch (err) {
-            if (err instanceof QueryFailedError) {
-                const code = (err as QueryFailedError<PgError>).driverError?.code;
-                if (code === '23505') throw new ConflictException('Already registered');
-                if (code === '23503') throw new ConflictException('Invalid user or event');
+            const [registration] = await this.database.db.insert(registrations).values({ userId, eventId }).returning();
+
+            if (!registration) {
+                throw new ConflictException('Already registered');
             }
-            throw err;
+
+            return registration;
+        } catch (error: unknown) {
+            const code = this.getPostgresErrorCode(error);
+
+            if (code === '23505') {
+                throw new ConflictException('Already registered');
+            }
+
+            if (code === '23503') {
+                throw new ConflictException('Invalid user or event');
+            }
+
+            throw error;
         }
     }
 
     async unregister(userId: number, eventId: number): Promise<void> {
-        const res = await this.regRepo.delete({ userId, eventId });
-        if (!res.affected) throw new NotFoundException('Not registered');
+        const deleted = await this.database.db
+            .delete(registrations)
+            .where(and(eq(registrations.userId, userId), eq(registrations.eventId, eventId)))
+            .returning({
+                registrationId: registrations.registrationId,
+            });
+
+        if (deleted.length === 0) {
+            throw new NotFoundException('Not registered');
+        }
     }
 
     async isRegistered(userId: number, eventId: number): Promise<boolean> {
-        return (await this.regRepo.count({ where: { userId, eventId } })) > 0;
+        const [registration] = await this.database.db
+            .select({
+                registrationId: registrations.registrationId,
+            })
+            .from(registrations)
+            .where(and(eq(registrations.userId, userId), eq(registrations.eventId, eventId)))
+            .limit(1);
+
+        return Boolean(registration);
+    }
+
+    private getPostgresErrorCode(error: unknown): string | undefined {
+        if (typeof error !== 'object' || error === null || !('code' in error)) {
+            return undefined;
+        }
+
+        const code = error.code;
+
+        return typeof code === 'string' ? code : undefined;
     }
 }

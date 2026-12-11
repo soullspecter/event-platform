@@ -1,25 +1,21 @@
 .drafts-page {
     display: flex;
+    width: 100%;
+    max-width: 1180px;
+    min-width: 0;
     flex-direction: column;
     gap: 30px;
-
-    width: 100%;
-    min-width: 0;
-
+    margin: 0 auto;
     padding: 8px 0 32px;
-
     color: var(--color-text);
 
     // Заголовок страницы
-
     &__header {
         padding: 8px 0 0;
 
         h1 {
             margin: 0;
-
             color: var(--color-navy);
-
             font-family: var(--font-family-heading);
             font-size: clamp(26px, 3vw, 36px);
             font-weight: 800;
@@ -29,18 +25,14 @@
     }
 
     // Список черновиков
-
     &__list {
         display: flex;
-        flex-direction: column;
-        gap: 12px;
-
         width: 100%;
         min-width: 0;
-
+        flex-direction: column;
+        gap: 12px;
         margin: 0;
         padding: 0;
-
         list-style: none;
 
         > li {
@@ -49,37 +41,31 @@
     }
 
     // Карточка черновика
-
     &__item {
         display: flex;
+        width: 100%;
+        min-width: 0;
         flex-direction: column;
         align-items: flex-start;
         gap: 6px;
-
-        width: 100%;
-        min-width: 0;
-
         padding: 20px 24px;
 
         border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
-
         background: var(--color-surface);
         color: var(--color-text);
 
         text-align: left;
         text-decoration: none;
-
         cursor: pointer;
 
         transition:
-            background-color var(--transition-fast),
+            background var(--transition-fast),
             border-color var(--transition-fast);
 
         &:hover {
-            border-color: #9fc7f2;
-
-            background: #f3f8ff;
+            border-color: var(--color-accent);
+            background: var(--gradient-soft);
 
             .drafts-page__name {
                 color: var(--color-primary);
@@ -87,7 +73,7 @@
         }
 
         &:focus-visible {
-            outline: 2px solid var(--color-primary);
+            outline: 2px solid var(--color-accent);
             outline-offset: 3px;
         }
 
@@ -96,7 +82,6 @@
 
             &:hover {
                 border-color: var(--color-border);
-
                 background: var(--color-surface);
 
                 .drafts-page__name {
@@ -107,82 +92,60 @@
     }
 
     // Дата мероприятия
-
     &__date {
         color: var(--color-text-secondary);
-
         font-size: 13px;
         font-weight: 500;
         line-height: 1.5;
     }
 
     // Название черновика
-
     &__name {
         margin: 0;
-
         color: var(--color-navy);
-
         font-family: var(--font-family-heading);
         font-size: 18px;
         font-weight: 800;
         line-height: 1.4;
-
         overflow-wrap: anywhere;
-
         transition: color var(--transition-fast);
     }
 
     // Описание черновика
-
     &__description {
         display: -webkit-box;
-
         max-width: 100%;
-
         margin: 2px 0 0;
-
         overflow: hidden;
-
         color: var(--color-text-secondary);
-
         font-size: 14px;
         font-weight: 400;
         line-height: 1.6;
-
         overflow-wrap: anywhere;
-
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
     }
 
     // Загрузка, ошибка и пустое состояние
-
     &__state {
         display: flex;
+        width: 100%;
+        min-height: 260px;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 12px;
-
-        width: 100%;
-        min-height: 260px;
-
         padding: 40px 24px;
 
         border: 1px dashed var(--color-border);
         border-radius: var(--radius-lg);
-
         background: var(--color-surface);
         color: var(--color-text-secondary);
-
         text-align: center;
 
         h3 {
             margin: 0;
-
             color: var(--color-navy);
-
             font-family: var(--font-family-heading);
             font-size: 19px;
             font-weight: 800;
@@ -191,19 +154,15 @@
 
         p {
             max-width: 460px;
-
             margin: 0;
-
             font-size: 14px;
             line-height: 1.7;
-
             overflow-wrap: anywhere;
         }
 
         &--error {
-            border-color: rgb(217 76 105 / 30%);
-
-            background: rgb(217 76 105 / 5%);
+            border-color: rgb(100 45 64 / 25%);
+            background: rgb(100 45 64 / 6%);
 
             h3,
             p {
@@ -213,21 +172,17 @@
     }
 
     // Индикатор загрузки
-
     &__spinner {
         width: 28px;
         height: 28px;
-
         border: 3px solid var(--color-primary-soft);
         border-top-color: var(--color-primary);
         border-radius: 50%;
-
         animation: drafts-spin 0.8s linear infinite;
     }
 }
 
 // Анимация загрузки
-
 @keyframes drafts-spin {
     to {
         transform: rotate(360deg);
@@ -235,15 +190,12 @@
 }
 
 // Планшеты
-
 @media (max-width: 950px) {
     .drafts-page {
         gap: 26px;
 
-        &__header {
-            h1 {
-                font-size: 28px;
-            }
+        &__header h1 {
+            font-size: 28px;
         }
 
         &__item {
@@ -253,11 +205,9 @@
 }
 
 // Мобильные устройства
-
 @media (max-width: 700px) {
     .drafts-page {
         gap: 22px;
-
         padding: 4px 0 24px;
 
         &__header {
@@ -274,7 +224,6 @@
 
         &__item {
             gap: 5px;
-
             padding: 16px;
         }
 
@@ -292,7 +241,6 @@
 
         &__state {
             min-height: 220px;
-
             padding: 30px 18px;
 
             h3 {
@@ -305,8 +253,6 @@
         }
     }
 }
-
-// Уменьшение анимаций
 
 @media (prefers-reduced-motion: reduce) {
     .drafts-page {

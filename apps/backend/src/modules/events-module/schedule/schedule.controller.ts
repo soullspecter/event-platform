@@ -17,21 +17,21 @@ export class ScheduleController {
 
     @Get('mine')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     findMine(@Param('eventId', ParseIntPipe) eventId: number) {
         return this.scheduleService.findMine(eventId);
     }
 
     @Patch(':scheduleItemId')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     update(@Param('eventId', ParseIntPipe) eventId: number, @Param('scheduleItemId', ParseIntPipe) scheduleItemId: number, @Body() dto: SaveScheduleItemDto) {
         return this.scheduleService.update(eventId, scheduleItemId, dto);
     }
 
     @Delete(':scheduleItemId')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     remove(@Param('eventId', ParseIntPipe) eventId: number, @Param('scheduleItemId', ParseIntPipe) scheduleItemId: number) {
         return this.scheduleService.remove(eventId, scheduleItemId);
     }

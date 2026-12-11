@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { ProgramSchedule } from './entity/program-schedule.entity';
+import { asc, eq } from 'drizzle-orm';
+
+import { DatabaseService } from '../../../config/database.service';
+import { programSchedule } from '../../../../drizzle/schema';
 
 @Injectable()
 export class ProgramScheduleService {
-    constructor(
-        @InjectRepository(ProgramSchedule)
-        private readonly repo: Repository<ProgramSchedule>,
-    ) {}
+    constructor(private readonly database: DatabaseService) {}
 
-    // Здесь можно добавить методы, если понадобятся
+    async findByProgram(programId: number) {
+        return this.database.db.select().from(programSchedule).where(eq(programSchedule.programId, programId)).orderBy(asc(programSchedule.scheduleItemId));
+    }
 }

@@ -11,12 +11,13 @@ export function buildQuestionnairesPayload(questionnaires = []) {
             ...(question.questionId != null ? { questionId: Number(question.questionId) } : {}),
 
             text: question.text?.trim() || '',
+            questionTextType: question.questionTextType === 'text' ? 'text' : 'short_text',
             type: question.type,
             isRequired: Boolean(question.isRequired),
             sortOrder: index,
 
             options:
-                question.type === 'text'
+                ['text', 'short_text'].includes(question.type)
                     ? []
                     : (question.options || [])
                           .filter((option) => {

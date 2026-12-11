@@ -112,3 +112,26 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## Drizzle migration work
+
+- Drizzle schema baseline: `drizzle/schema/index.ts` (29 tables from `updated_dump_database.sql`).
+- Nest provider: `src/config/database.module.ts` and `database.service.ts`.
+- `DATABASE_URL` is used by Drizzle Kit; legacy `DB_*` values remain for modules still using TypeORM during the staged source migration.
+- Do not run `db:push` against the existing database. The database is the source of truth.
+- TypeORM has not yet been removed in this intermediate source state: existing services still depend on its repositories. They must be migrated module-by-module before deleting TypeORM packages and configuration.
+
+
+## Auth + Users Drizzle migration
+
+See `AUTH-DRIZZLE-STAGE.md` for the migrated modules, Redis requirements, cookie settings, compatibility notes, and remaining work. Auth and Users business services now use Drizzle. TypeORM remains temporarily for the not-yet-migrated business modules; it is not the target architecture.
+
+
+## Авторизация: выбранная схема
+
+- Access JWT: 10 минут, хранение только в памяти React.
+- Refresh Token: HttpOnly Cookie, ротация на сервере.
+- Хеш Refresh Token и refresh-сессии: Redis.
+- Access JWT проверяется без обращения к Redis.
+- Актуальная роль загружается из PostgreSQL.
+- При потере сети PWA использует IndexedDB для локальных данных и очереди синхронизации; серверные действия выполняются после восстановления сети.

@@ -36,13 +36,17 @@ export default function ProfilePage() {
         let cancelled = false;
 
         async function loadProfile() {
-            if (!authApi.getToken()) {
-                navigate('/', { replace: true });
-                return;
-            }
-
             try {
-                const response = await authApi.getProfile();
+                const restoredUser = authApi.getToken()
+                    ? await authApi.getProfile()
+                    : await authApi.restoreSession();
+
+                if (!restoredUser) {
+                    navigate('/', { replace: true });
+                    return;
+                }
+
+                const response = restoredUser;
 
                 if (!cancelled) {
                     setUser(response);
@@ -53,7 +57,7 @@ export default function ProfilePage() {
 
                 setError(err.message || 'Не удалось загрузить профиль.');
 
-                authApi.logout();
+                await authApi.logout().catch(() => undefined);
                 setUser(null);
             } finally {
                 if (!cancelled) setLoading(false);
@@ -67,8 +71,9 @@ export default function ProfilePage() {
         };
     }, [navigate]);
 
-    function handleLogout() {
-        authApi.logout();
+    async function handleLogout() {
+        await authApi.logout().catch(() => undefined);
+        setUser(null);
         navigate('/', { replace: true });
         window.location.reload();
     }

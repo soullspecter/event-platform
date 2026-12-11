@@ -104,7 +104,7 @@ export default function QuestionnairesPage() {
 
             const answer = answers[question.questionId];
 
-            if (question.type === 'text') {
+            if (question.type === 'short_text' || question.type === 'text') {
                 if (!answer?.textValue?.trim()) {
                     setError(`Ответь на обязательный вопрос: ${question.text}`);
                     return;
@@ -121,8 +121,8 @@ export default function QuestionnairesPage() {
                 .filter((question) => answers[question.questionId])
                 .map((question) => ({
                     questionId: Number(question.questionId),
-                    textValue: question.type === 'text' ? answers[question.questionId].textValue : null,
-                    optionIds: question.type === 'text' ? [] : answers[question.questionId].optionIds || [],
+                    textValue: question.type === 'short_text' || question.type === 'text' ? answers[question.questionId].textValue : null,
+                    optionIds: question.type === 'short_text' || question.type === 'text' ? [] : answers[question.questionId].optionIds || [],
                 })),
         };
 
@@ -177,21 +177,27 @@ export default function QuestionnairesPage() {
                 <form onSubmit={submitQuestionnaire}>
                     {(selectedQuestionnaire.questions || []).map((question) => (
                         <fieldset key={question.questionId}>
-                            <fieldset key={question.questionId}>
-                                <div className="question-title">
-                                    {question.text}
-                                    {question.isRequired && <span>*</span>}
-                                </div>
+                            <div className="question-title">
+                                {question.text}
+                                {question.isRequired && <span>*</span>}
+                            </div>
 
-                                {/* Поля ответа остаются без изменений */}
-                            </fieldset>
+                            {question.type === 'short_text' && (
+                                <input
+                                    type="text"
+                                    value={answers[question.questionId]?.textValue || ''}
+                                    onChange={(event) => updateTextAnswer(question.questionId, event.target.value)}
+                                    required={question.isRequired}
+                                    maxLength={500}
+                                />
+                            )}
 
-                            {/* Текстовый вопрос */}
                             {question.type === 'text' && (
                                 <textarea
                                     value={answers[question.questionId]?.textValue || ''}
                                     onChange={(event) => updateTextAnswer(question.questionId, event.target.value)}
                                     required={question.isRequired}
+                                    maxLength={10000}
                                 />
                             )}
 

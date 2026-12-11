@@ -1,0 +1,45 @@
+.import-document {
+    &__button {
+        display: inline-flex;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 16px;
+        border: 1px dashed var(--color-primary);
+        border-radius: var(--radius-sm);
+
+        background: var(--color-primary-soft);
+        color: var(--color-primary);
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+
+        transition:
+            background var(--transition-fast),
+            border-color var(--transition-fast),
+            color var(--transition-fast);
+
+        input {
+            display: none;
+        }
+
+        &:hover {
+            border-color: var(--color-primary-hover);
+            background: var(--color-accent-soft);
+            color: var(--color-primary-hover);
+        }
+
+        &:focus-within {
+            outline: 3px solid var(--color-accent);
+            outline-offset: 3px;
+        }
+
+        &.is-loading {
+            border-color: var(--color-border);
+            background: var(--color-background);
+            color: var(--color-text-secondary);
+            cursor: wait;
+            pointer-events: none;
+        }
+    }
+}

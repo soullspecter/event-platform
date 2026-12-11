@@ -1,6 +1,6 @@
 import './BasicInfoEditor.scss';
 import '../ProgramEditor/ProgramEditor.scss';
-import ImportDocumentButton from '../components/ImportDocumentButton';
+import ImportDocumentButton from '../BasicInfo/components/ImportDocumentButton';
 export default function BasicInfoEditor({ event, onEventChange }) {
     const update = (field, value) => onEventChange((current) => ({ ...current, [field]: value }));
 

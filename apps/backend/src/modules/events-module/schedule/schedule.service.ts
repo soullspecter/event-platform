@@ -1,31 +1,28 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
+import { DatabaseService, DrizzleExecutor } from '../../../config/database.service';
+import { events, locationPlaces, locations, programSchedule, programSelections, programs, scheduleItemNames, scheduleItems } from '../../../../drizzle/schema';
 import { CommonScheduleService } from '../common-schedule/common-schedule.service';
-import { CommonScheduleItem } from '../common-schedule/entity/common-schedule-item.entity';
-import { Event } from '../events/entity/event.entity';
 import { LocationPlacesService } from '../location-places/location-places.service';
-import { ProgramSchedule } from '../program-schedule/entity/program-schedule.entity';
-import { Program } from '../programs/entity/program.entity';
 import { SaveScheduleItemDto } from './dto/save-schedule-item.dto';
-import { ScheduleItem } from './entity/schedule-item.entity';
-import { ScheduleItemName } from './entity/schedule-item-name.entity';
+
+type EventRecord = typeof events.$inferSelect;
 
 @Injectable()
 export class ScheduleService {
     constructor(
-        private readonly dataSource: DataSource,
+        private readonly database: DatabaseService,
         private readonly commonScheduleService: CommonScheduleService,
         private readonly locationPlacesService: LocationPlacesService,
-        @InjectRepository(Event)
-        private readonly eventsRepository: Repository<Event>,
     ) {}
 
     async findPublished(eventId: number) {
-        const event = await this.eventsRepository.findOne({
-            where: { eventId, status: 'published' },
-        });
+        const [event] = await this.database.db
+            .select({ eventId: events.eventId })
+            .from(events)
+            .where(and(eq(events.eventId, eventId), eq(events.status, 'published')))
+            .limit(1);
 
         if (!event) {
             throw new NotFoundException('Опубликованное мероприятие не найдено');
@@ -35,172 +32,307 @@ export class ScheduleService {
     }
 
     async findMine(eventId: number) {
-        await this.findEvent(this.dataSource.manager, eventId);
+        await this.findEvent(this.database.db, eventId);
         return this.buildSchedule(eventId);
     }
 
     async update(eventId: number, scheduleItemId: number, dto: SaveScheduleItemDto) {
-        return this.dataSource.transaction(async (manager) => {
-            const event = await this.findEvent(manager, eventId);
-            const item = await this.findEventSlot(manager, eventId, scheduleItemId);
+        return this.database.db.transaction(async (tx) => {
+            const event = await this.findEvent(tx, eventId);
+            const item = await this.findEventSlot(tx, eventId, scheduleItemId);
+
+            const values: Partial<typeof scheduleItems.$inferInsert> = {};
 
             if (dto.itemDate !== undefined) {
-                item.itemDate = dto.itemDate ?? null;
+                values.itemDate = dto.itemDate ?? null;
             }
 
             if (dto.startTime !== undefined) {
-                item.startTime = dto.startTime ? this.normalizeTime(dto.startTime) : null;
+                values.startTime = dto.startTime ? this.normalizeTime(dto.startTime) : null;
             }
 
             if (dto.endTime !== undefined) {
-                item.endTime = dto.endTime ? this.normalizeTime(dto.endTime) : null;
+                values.endTime = dto.endTime ? this.normalizeTime(dto.endTime) : null;
             }
 
             if (dto.location !== undefined) {
-                item.locationPlaceId = await this.locationPlacesService.resolveId(manager, dto);
-                item.locationPlace = null;
+                values.locationPlaceId = await this.locationPlacesService.resolveIdDrizzleInTransaction(tx, dto);
             }
 
-            this.validateSlot(event, item);
+            this.validateSlot(event, {
+                itemDate: values.itemDate !== undefined ? values.itemDate : item.itemDate,
+                startTime: values.startTime !== undefined ? values.startTime : item.startTime,
+                endTime: values.endTime !== undefined ? values.endTime : item.endTime,
+            });
 
-            const savedItem = await manager.getRepository(ScheduleItem).save(item);
+            if (Object.keys(values).length > 0) {
+                await tx.update(scheduleItems).set(values).where(eq(scheduleItems.scheduleItemId, scheduleItemId));
+            }
 
-            // Если names передан, полностью заменяем список названий.
             if (dto.names !== undefined) {
-                await this.replaceNames(manager, savedItem.scheduleItemId, dto.names);
+                await this.replaceNames(tx, scheduleItemId, dto.names);
             }
 
-            const names = await this.findNames(manager, savedItem.scheduleItemId);
+            const [updated] = await tx.select().from(scheduleItems).where(eq(scheduleItems.scheduleItemId, scheduleItemId)).limit(1);
+
+            if (!updated) {
+                throw new NotFoundException('Пункт расписания не найден у этого мероприятия');
+            }
 
             return {
-                ...savedItem,
-                names,
+                ...updated,
+                names: await this.findNames(tx, scheduleItemId),
             };
         });
     }
 
     async remove(eventId: number, scheduleItemId: number) {
-        return this.dataSource.transaction(async (manager) => {
-            await this.findEvent(manager, eventId);
+        await this.database.db.transaction(async (tx) => {
+            await this.findEvent(tx, eventId);
+            await this.findEventSlot(tx, eventId, scheduleItemId);
 
-            const item = await this.findEventSlot(manager, eventId, scheduleItemId);
+            const eventPrograms = await tx
+                .select({
+                    programId: programs.programId,
+                })
+                .from(programs)
+                .where(eq(programs.eventId, eventId));
 
-            await manager.getRepository(ScheduleItem).remove(item);
+            const programIds = eventPrograms.map((program) => program.programId);
 
-            return { message: 'Пункт расписания удалён' };
-        });
-    }
-
-    async getOrCreateSlot(manager: EntityManager, event: Event, dto: SaveScheduleItemDto): Promise<ScheduleItem> {
-        const data = {
-            itemDate: dto.itemDate ?? null,
-            startTime: dto.startTime ? this.normalizeTime(dto.startTime) : null,
-            endTime: dto.endTime ? this.normalizeTime(dto.endTime) : null,
-            locationPlaceId: await this.locationPlacesService.resolveId(manager, dto),
-        };
-
-        this.validateSlot(event, data);
-
-        const repository = manager.getRepository(ScheduleItem);
-
-        // Ищем слот по дате, времени и месту.
-        // Названия не участвуют в поиске: у одного слота их может быть несколько.
-        const query = repository.createQueryBuilder('si').innerJoin('si.programSchedules', 'ps').innerJoin('ps.program', 'p', 'p.eventId = :eventId', {
-            eventId: event.eventId,
-        });
-
-        const columns = {
-            itemDate: 'si.itemDate',
-            startTime: 'si.startTime',
-            endTime: 'si.endTime',
-            locationPlaceId: 'si.locationPlaceId',
-        } as const;
-
-        for (const [field, column] of Object.entries(columns)) {
-            const value = data[field as keyof typeof data];
-
-            if (value === null) {
-                query.andWhere(`${column} IS NULL`);
-            } else {
-                query.andWhere(`${column} = :${field}`, {
-                    [field]: value,
-                });
+            if (programIds.length > 0) {
+                await tx.delete(programSchedule).where(and(eq(programSchedule.scheduleItemId, scheduleItemId), inArray(programSchedule.programId, programIds)));
             }
-        }
 
-        let existing = await query.orderBy('si.scheduleItemId', 'ASC').getOne();
-
-        // Если слот не найден, создаём новый.
-        if (!existing) {
-            existing = await repository.save(repository.create(data));
-        }
-
-        // Добавляем названия, которых ещё нет у этого слота.
-        await this.addNames(manager, existing.scheduleItemId, dto.names);
-
-        return existing;
-    }
-
-    /** Добавляет названия к слоту, не создавая дубликаты. */
-    private async addNames(manager: EntityManager, scheduleItemId: number, names?: string[] | null): Promise<void> {
-        const cleanedNames = this.cleanNames(names);
-
-        if (cleanedNames.length === 0) return;
-
-        const repository = manager.getRepository(ScheduleItemName);
-
-        const existingNames = await repository.find({
-            where: { scheduleItemId },
+            await this.removeOrphans(tx, [scheduleItemId]);
         });
 
-        const existingSet = new Set(existingNames.map((item) => item.name));
+        return {
+            message: 'Пункт расписания удалён',
+        };
+    }
 
-        const newNames = cleanedNames
-            .filter((name) => !existingSet.has(name))
-            .map((name) =>
-                repository.create({
+    async buildSchedule(eventId: number, executor: DrizzleExecutor = this.database.db) {
+        const [eventPrograms, commonSchedule] = await Promise.all([this.findPrograms(executor, eventId), this.commonScheduleService.findAllByEvent(eventId, executor)]);
+
+        const commonScheduleByDate: Record<string, typeof commonSchedule> = {};
+
+        for (const item of commonSchedule) {
+            const dateKey = item.itemDate ?? 'unknown';
+            (commonScheduleByDate[dateKey] ??= []).push(item);
+        }
+
+        return {
+            programs: eventPrograms,
+            commonScheduleByDate,
+        };
+    }
+
+    async findEventSlotIds(executor: DrizzleExecutor, eventId: number): Promise<number[]> {
+        const rows = await executor
+            .select({
+                scheduleItemId: programSchedule.scheduleItemId,
+            })
+            .from(programSchedule)
+            .innerJoin(programs, eq(programs.programId, programSchedule.programId))
+            .where(eq(programs.eventId, eventId));
+
+        return [...new Set(rows.map((row) => row.scheduleItemId))];
+    }
+
+    async removeOrphans(executor: DrizzleExecutor, scheduleItemIds: number[]): Promise<void> {
+        if (scheduleItemIds.length === 0) {
+            return;
+        }
+
+        const linked = await executor
+            .select({
+                scheduleItemId: programSchedule.scheduleItemId,
+            })
+            .from(programSchedule)
+            .where(inArray(programSchedule.scheduleItemId, scheduleItemIds));
+
+        const linkedIds = new Set(linked.map((row) => row.scheduleItemId));
+
+        const orphanIds = scheduleItemIds.filter((id) => !linkedIds.has(id));
+
+        if (orphanIds.length === 0) {
+            return;
+        }
+
+        await executor.delete(programSelections).where(inArray(programSelections.scheduleItemId, orphanIds));
+
+        await executor.delete(scheduleItemNames).where(inArray(scheduleItemNames.scheduleItemId, orphanIds));
+
+        await executor.delete(scheduleItems).where(inArray(scheduleItems.scheduleItemId, orphanIds));
+    }
+
+    private async findPrograms(executor: DrizzleExecutor, eventId: number) {
+        const eventPrograms = await executor.select().from(programs).where(eq(programs.eventId, eventId)).orderBy(asc(programs.programId));
+
+        if (eventPrograms.length === 0) {
+            return [];
+        }
+
+        const rows = await executor
+            .select({
+                programId: programSchedule.programId,
+                scheduleItemId: scheduleItems.scheduleItemId,
+                locationPlaceId: scheduleItems.locationPlaceId,
+                itemDate: scheduleItems.itemDate,
+                startTime: scheduleItems.startTime,
+                endTime: scheduleItems.endTime,
+                locationPlace: locationPlaces,
+                location: locations,
+            })
+            .from(programSchedule)
+            .innerJoin(programs, eq(programs.programId, programSchedule.programId))
+            .innerJoin(scheduleItems, eq(scheduleItems.scheduleItemId, programSchedule.scheduleItemId))
+            .leftJoin(locationPlaces, eq(locationPlaces.locationPlaceId, scheduleItems.locationPlaceId))
+            .leftJoin(locations, eq(locations.locationId, locationPlaces.locationId))
+            .where(eq(programs.eventId, eventId))
+            .orderBy(asc(scheduleItems.itemDate), asc(scheduleItems.startTime), asc(scheduleItems.scheduleItemId));
+
+        const ids = [...new Set(rows.map((row) => row.scheduleItemId))];
+
+        const nameRows = ids.length > 0 ? await executor.select().from(scheduleItemNames).where(inArray(scheduleItemNames.scheduleItemId, ids)).orderBy(asc(scheduleItemNames.scheduleItemNameId)) : [];
+
+        const namesBySlot = new Map<number, string[]>();
+
+        for (const row of nameRows) {
+            const names = namesBySlot.get(row.scheduleItemId) ?? [];
+
+            names.push(row.name);
+            namesBySlot.set(row.scheduleItemId, names);
+        }
+
+        type ScheduleRow = (typeof rows)[number];
+
+        const schedulesByProgram = new Map<
+            number,
+            Array<{
+                scheduleItemId: number;
+                locationPlaceId: number | null;
+                itemDate: string | null;
+                startTime: string | null;
+                endTime: string | null;
+                locationPlace: {
+                    locationPlaceId: number;
+                    locationId: number;
+                    place: string | null;
+                    location: ScheduleRow['location'];
+                } | null;
+                names: string[];
+            }>
+        >();
+
+        for (const row of rows) {
+            const schedule = schedulesByProgram.get(row.programId) ?? [];
+
+            schedule.push({
+                scheduleItemId: row.scheduleItemId,
+                locationPlaceId: row.locationPlaceId,
+                itemDate: row.itemDate,
+                startTime: row.startTime,
+                endTime: row.endTime,
+                locationPlace: row.locationPlace
+                    ? {
+                          ...row.locationPlace,
+                          location: row.location,
+                      }
+                    : null,
+                names: namesBySlot.get(row.scheduleItemId) ?? [],
+            });
+
+            schedulesByProgram.set(row.programId, schedule);
+        }
+
+        return eventPrograms.map((program) => ({
+            ...program,
+            schedule: schedulesByProgram.get(program.programId) ?? [],
+        }));
+    }
+
+    private async findEvent(executor: DrizzleExecutor, eventId: number): Promise<EventRecord> {
+        const [event] = await executor.select().from(events).where(eq(events.eventId, eventId)).limit(1);
+
+        if (!event) {
+            throw new NotFoundException('Мероприятие не найдено');
+        }
+
+        return event;
+    }
+
+    private async findEventSlot(executor: DrizzleExecutor, eventId: number, scheduleItemId: number) {
+        const [row] = await executor
+            .select({
+                item: scheduleItems,
+            })
+            .from(scheduleItems)
+            .innerJoin(programSchedule, eq(programSchedule.scheduleItemId, scheduleItems.scheduleItemId))
+            .innerJoin(programs, eq(programs.programId, programSchedule.programId))
+            .where(and(eq(scheduleItems.scheduleItemId, scheduleItemId), eq(programs.eventId, eventId)))
+            .limit(1);
+
+        if (!row) {
+            throw new NotFoundException('Пункт расписания не найден у этого мероприятия');
+        }
+
+        return row.item;
+    }
+
+    private async replaceNames(executor: DrizzleExecutor, scheduleItemId: number, names: string[] | null): Promise<void> {
+        await executor.delete(scheduleItemNames).where(eq(scheduleItemNames.scheduleItemId, scheduleItemId));
+
+        const cleaned = this.cleanNames(names);
+
+        if (cleaned.length > 0) {
+            await executor.insert(scheduleItemNames).values(
+                cleaned.map((name) => ({
                     scheduleItemId,
                     name,
-                }),
+                })),
             );
-
-        if (newNames.length > 0) {
-            await repository.save(newNames);
         }
     }
 
-    /** Полностью заменяет список названий слота. */
-    private async replaceNames(manager: EntityManager, scheduleItemId: number, names: string[] | null): Promise<void> {
-        const repository = manager.getRepository(ScheduleItemName);
+    private async findNames(executor: DrizzleExecutor, scheduleItemId: number): Promise<string[]> {
+        const rows = await executor
+            .select({
+                name: scheduleItemNames.name,
+            })
+            .from(scheduleItemNames)
+            .where(eq(scheduleItemNames.scheduleItemId, scheduleItemId))
+            .orderBy(asc(scheduleItemNames.scheduleItemNameId));
 
-        await repository.delete({ scheduleItemId });
-
-        const cleanedNames = this.cleanNames(names);
-
-        if (cleanedNames.length === 0) return;
-
-        const entities = cleanedNames.map((name) =>
-            repository.create({
-                scheduleItemId,
-                name,
-            }),
-        );
-
-        await repository.save(entities);
+        return rows.map((row) => row.name);
     }
 
-    /** Возвращает названия слота обычным массивом строк. */
-    private async findNames(manager: EntityManager, scheduleItemId: number): Promise<string[]> {
-        const items = await manager.getRepository(ScheduleItemName).find({
-            where: { scheduleItemId },
-            order: { scheduleItemNameId: 'ASC' },
-        });
+    private validateSlot(
+        event: Pick<EventRecord, 'startDate' | 'endDate'>,
+        slot: {
+            itemDate: string | null;
+            startTime: string | null;
+            endTime: string | null;
+        },
+    ): void {
+        if (slot.startTime && slot.endTime && this.timeToSeconds(slot.endTime) <= this.timeToSeconds(slot.startTime)) {
+            throw new BadRequestException('Время окончания должно быть позже времени начала');
+        }
 
-        return items.map((item) => item.name);
+        if (slot.itemDate && event.startDate && slot.itemDate < event.startDate) {
+            throw new BadRequestException('Дата пункта расписания раньше даты начала мероприятия');
+        }
+
+        if (slot.itemDate && event.endDate && slot.itemDate > event.endDate) {
+            throw new BadRequestException('Дата пункта расписания позже даты окончания мероприятия');
+        }
     }
 
     private cleanNames(names?: string[] | null): string[] {
-        if (!names) return [];
+        if (!names) {
+            return [];
+        }
 
         return [
             ...new Set(
@@ -212,193 +344,13 @@ export class ScheduleService {
         ];
     }
 
-    /** Удаляет слоты, на которые больше не ссылается ни одна программа. */
-    async removeOrphans(manager: EntityManager, scheduleItemIds: number[]): Promise<void> {
-        if (scheduleItemIds.length === 0) return;
-
-        const repository = manager.getRepository(ScheduleItem);
-
-        const orphans = await repository
-            .createQueryBuilder('si')
-            .leftJoin('si.programSchedules', 'ps')
-            .where('si.scheduleItemId IN (:...ids)', {
-                ids: scheduleItemIds,
-            })
-            .andWhere('ps.scheduleItemId IS NULL')
-            .getMany();
-
-        if (orphans.length > 0) {
-            await repository.remove(orphans);
-        }
-    }
-
-    /** Id всех слотов, привязанных к программам мероприятия. */
-    async findEventSlotIds(manager: EntityManager, eventId: number): Promise<number[]> {
-        const links = await manager
-            .getRepository(ProgramSchedule)
-            .createQueryBuilder('ps')
-            .select('ps.scheduleItemId', 'scheduleItemId')
-            .innerJoin('ps.program', 'p', 'p.eventId = :eventId', {
-                eventId,
-            })
-            .getRawMany<{ scheduleItemId: number }>();
-
-        return [...new Set(links.map((link) => Number(link.scheduleItemId)))];
-    }
-
-    /** Все данные расписания мероприятия: программы и общее расписание. */
-    async loadSchedule(eventId: number, manager: EntityManager = this.dataSource.manager) {
-        const [programs, commonSchedule] = await Promise.all([this.findPrograms(manager, eventId), this.commonScheduleService.findAllByEvent(eventId, manager)]);
-
-        return { programs, commonSchedule };
-    }
-
-    /** Ответ API: программы и общее расписание, сгруппированное по датам. */
-    async buildSchedule(eventId: number, manager: EntityManager = this.dataSource.manager) {
-        const { programs, commonSchedule } = await this.loadSchedule(eventId, manager);
-
-        const commonScheduleByDate: Record<string, CommonScheduleItem[]> = {};
-
-        for (const item of commonSchedule) {
-            (commonScheduleByDate[item.itemDate ?? 'unknown'] ??= []).push(item);
-        }
-
-        return {
-            programs,
-            commonScheduleByDate,
-        };
-    }
-
-    private async findPrograms(manager: EntityManager, eventId: number) {
-        const programs = await manager.getRepository(Program).find({
-            where: { eventId },
-            relations: {
-                programSchedules: {
-                    scheduleItem: {
-                        locationPlace: {
-                            location: true,
-                        },
-                    },
-                },
-            },
-            order: {
-                programId: 'ASC',
-            },
-        });
-
-        // Собираем id всех слотов.
-        const scheduleItemIds = [...new Set(programs.flatMap((program) => program.programSchedules.map((link) => link.scheduleItem.scheduleItemId)))];
-
-        // Одним запросом получаем все названия этих слотов.
-        const names =
-            scheduleItemIds.length > 0
-                ? await manager.getRepository(ScheduleItemName).find({
-                      where: {
-                          scheduleItemId: In(scheduleItemIds),
-                      },
-                      order: {
-                          scheduleItemNameId: 'ASC',
-                      },
-                  })
-                : [];
-
-        const namesBySlot = new Map<number, string[]>();
-
-        for (const item of names) {
-            const slotNames = namesBySlot.get(item.scheduleItemId) ?? [];
-            slotNames.push(item.name);
-            namesBySlot.set(item.scheduleItemId, slotNames);
-        }
-
-        return programs.map(({ programSchedules, ...program }) => ({
-            ...program,
-            schedule: programSchedules
-                .map((link) => ({
-                    ...link.scheduleItem,
-                    names: namesBySlot.get(link.scheduleItem.scheduleItemId) ?? [],
-                }))
-                .sort(this.compareByDateTime),
-        }));
-    }
-
-    private async findEvent(manager: EntityManager, eventId: number): Promise<Event> {
-        const event = await manager.getRepository(Event).findOne({
-            where: { eventId },
-        });
-
-        if (!event) {
-            throw new NotFoundException('Мероприятие не найдено');
-        }
-
-        return event;
-    }
-
-    private async findEventSlot(manager: EntityManager, eventId: number, scheduleItemId: number): Promise<ScheduleItem> {
-        const item = await manager
-            .getRepository(ScheduleItem)
-            .createQueryBuilder('si')
-            .innerJoin('si.programSchedules', 'ps')
-            .innerJoin('ps.program', 'p', 'p.eventId = :eventId', {
-                eventId,
-            })
-            .where('si.scheduleItemId = :scheduleItemId', {
-                scheduleItemId,
-            })
-            .getOne();
-
-        if (!item) {
-            throw new NotFoundException('Пункт расписания не найден у этого мероприятия');
-        }
-
-        return item;
-    }
-
-    private validateSlot(event: Event, slot: Pick<ScheduleItem, 'itemDate' | 'startTime' | 'endTime'>) {
-        if (slot.startTime && slot.endTime && this.timeToSeconds(slot.endTime) === this.timeToSeconds(slot.startTime)) {
-            throw new BadRequestException('Время окончания не может совпадать со временем начала');
-        }
-
-        if (slot.itemDate) {
-            if (event.startDate && slot.itemDate < event.startDate) {
-                throw new BadRequestException('Дата пункта расписания раньше даты начала мероприятия');
-            }
-
-            if (event.endDate && slot.itemDate > event.endDate) {
-                throw new BadRequestException('Дата пункта расписания позже даты окончания мероприятия');
-            }
-        }
-    }
-
-    private compareByDateTime(
-        a: {
-            itemDate: string | null;
-            startTime: string | null;
-        },
-        b: {
-            itemDate: string | null;
-            startTime: string | null;
-        },
-    ): number {
-        const da = a.itemDate ?? '';
-        const db = b.itemDate ?? '';
-
-        if (da !== db) return da < db ? -1 : 1;
-
-        const ta = a.startTime ?? '';
-        const tb = b.startTime ?? '';
-
-        if (ta === tb) return 0;
-
-        return ta < tb ? -1 : 1;
+    private normalizeTime(time: string): string {
+        return time.length === 5 ? `${time}:00` : time;
     }
 
     private timeToSeconds(time: string): number {
-        const [h, m, s = '0'] = time.split(':');
+        const [hours, minutes, seconds = '0'] = time.split(':');
 
-        return Number(h) * 3600 + Number(m) * 60 + Number(s);
-    }
-
-    private normalizeTime(time: string): string {
-        return time.length === 5 ? `${time}:00` : time;
+        return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
     }
 }

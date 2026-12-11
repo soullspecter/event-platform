@@ -1,30 +1,21 @@
 .event-history {
     display: flex;
-    flex-direction: column;
-    gap: 30px;
-
     width: 100%;
     min-width: 0;
-
+    flex-direction: column;
+    gap: 30px;
     padding: 8px 0 32px;
-
     color: var(--color-text);
 
-    // ==========================================
     // Заголовок страницы
-    // ==========================================
-
     &__hero {
         padding: 8px 0 20px;
-
         border-bottom: 1px solid var(--color-border);
     }
 
     &__title {
         margin: 0;
-
-        color: var(--color-navy);
-
+        color: var(--color-brand);
         font-family: var(--font-family-heading);
         font-size: clamp(26px, 3vw, 36px);
         font-weight: 800;
@@ -32,41 +23,33 @@
         letter-spacing: -0.035em;
     }
 
-    // ==========================================
     // Переключатель годов
-    // ==========================================
-
     &__filters {
         display: flex;
-        flex-direction: column;
-        gap: 12px;
-
         width: 100%;
         min-width: 0;
+        flex-direction: column;
+        gap: 12px;
     }
 
     &__years {
         display: flex;
+        width: 100%;
         flex-wrap: wrap;
         align-items: center;
         gap: 10px;
-
-        width: 100%;
     }
 
     &__year {
         display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
         min-width: 88px;
         min-height: 42px;
-
+        align-items: center;
+        justify-content: center;
         padding: 10px 22px;
 
         border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
-
         background: var(--color-surface);
         color: var(--color-text-secondary);
 
@@ -79,68 +62,58 @@
         user-select: none;
 
         transition:
-            background-color 180ms ease,
-            color 180ms ease,
-            border-color 180ms ease;
+            background var(--transition-fast),
+            color var(--transition-fast),
+            border-color var(--transition-fast);
 
         &:hover {
-            border-color: #9fc7f2;
-
+            border-color: var(--color-accent);
             background: var(--color-primary-soft);
             color: var(--color-primary);
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(10 104 216 / 25%);
+            outline: 3px solid var(--color-accent);
             outline-offset: 3px;
         }
 
         &--active {
             border-color: var(--color-primary);
-
             background: var(--color-primary);
-            color: #ffffff;
+            color: #fff;
 
             &:hover {
                 border-color: var(--color-primary-hover);
-
                 background: var(--color-primary-hover);
-                color: #ffffff;
+                color: #fff;
             }
         }
     }
 
-    // ==========================================
     // Мероприятия выбранного года
-    // ==========================================
-
     &__results {
         display: flex;
-        flex-direction: column;
-        gap: 22px;
-
         width: 100%;
         min-width: 0;
+        flex-direction: column;
+        gap: 22px;
     }
 
     &__results-heading {
         display: flex;
+        width: 100%;
         align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 12px;
-
-        width: 100%;
     }
 
     &__year-title {
         position: relative;
-
         margin: 0;
         padding-bottom: 12px;
 
-        color: var(--color-navy);
-
+        color: var(--color-brand);
         font-family: var(--font-family-heading);
         font-size: clamp(20px, 2.3vw, 26px);
         font-weight: 800;
@@ -151,40 +124,29 @@
             position: absolute;
             bottom: 0;
             left: 0;
-
             width: 48px;
             height: 3px;
-
             border-radius: 2px;
-
             background: var(--gradient-line);
-
             content: '';
         }
     }
 
     &__count {
         color: var(--color-text-secondary);
-
         font-size: 13px;
         font-weight: 500;
         line-height: 1.5;
     }
 
-    // ==========================================
     // Сетка карточек мероприятий
-    // ==========================================
-
     &__grid {
         display: grid;
-
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-
-        align-items: stretch;
-        gap: 18px;
-
         width: 100%;
         min-width: 0;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 18px;
 
         > .event-card {
             min-width: 0;
@@ -192,35 +154,26 @@
         }
     }
 
-    // ==========================================
-    // Загрузка, ошибка, пустое состояние
-    // ==========================================
-
+    // Загрузка, ошибка и пустое состояние
     &__state {
         display: flex;
+        width: 100%;
+        min-height: 280px;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 12px;
-
-        width: 100%;
-        min-height: 280px;
-
         padding: 48px 24px;
 
         border: 1px dashed var(--color-border);
         border-radius: var(--radius-lg);
-
         background: var(--color-surface);
         color: var(--color-text-secondary);
-
         text-align: center;
 
         h4 {
             margin: 0;
-
-            color: var(--color-text);
-
+            color: var(--color-brand);
             font-family: var(--font-family-heading);
             font-size: 19px;
             font-weight: 800;
@@ -229,17 +182,14 @@
 
         p {
             max-width: 460px;
-
             margin: 0;
-
             font-size: 14px;
             line-height: 1.7;
         }
 
         &--error {
-            border-color: rgb(217 76 105 / 35%);
-
-            background: rgb(217 76 105 / 4%);
+            border-color: rgb(102 56 42 / 25%);
+            background: rgb(102 56 42 / 6%);
 
             h4,
             p {
@@ -250,29 +200,21 @@
 
     &__state-icon {
         display: grid;
-
         width: 64px;
         height: 64px;
-
         margin-bottom: 5px;
-
         place-items: center;
 
         border: 1px solid var(--color-border);
         border-radius: var(--radius-lg);
-
         background: var(--color-primary-soft);
         color: var(--color-primary);
     }
 
-    // ==========================================
     // Индикатор загрузки
-    // ==========================================
-
     &__spinner {
         width: 32px;
         height: 32px;
-
         margin-bottom: 4px;
 
         border: 3px solid var(--color-primary-soft);
@@ -282,18 +224,14 @@
         animation: event-history-spin 800ms linear infinite;
     }
 
-    // ==========================================
     // Ошибки сертификатов
-    // ==========================================
-
     &__certificate-error {
         margin: 0;
         padding: 14px 18px;
 
-        border: 1px solid rgb(217 76 105 / 25%);
+        border: 1px solid rgb(102 56 42 / 25%);
         border-radius: var(--radius-md);
-
-        background: rgb(217 76 105 / 7%);
+        background: rgb(102 56 42 / 6%);
         color: var(--color-danger);
 
         font-size: 13px;
@@ -301,20 +239,14 @@
     }
 }
 
-// ==========================================
 // Анимация загрузки
-// ==========================================
-
 @keyframes event-history-spin {
     to {
         transform: rotate(360deg);
     }
 }
 
-// ==========================================
-// Три карточки в ряду
-// ==========================================
-
+// Три карточки
 @media (max-width: 1250px) {
     .event-history {
         &__grid {
@@ -323,10 +255,7 @@
     }
 }
 
-// ==========================================
-// Две карточки в ряду
-// ==========================================
-
+// Две карточки
 @media (max-width: 950px) {
     .event-history {
         gap: 26px;
@@ -341,14 +270,10 @@
     }
 }
 
-// ==========================================
 // Мобильные устройства
-// ==========================================
-
 @media (max-width: 700px) {
     .event-history {
         gap: 22px;
-
         padding: 4px 0 24px;
 
         &__hero {
@@ -366,9 +291,7 @@
         &__year {
             min-width: 76px;
             min-height: 40px;
-
             padding: 8px 16px;
-
             font-size: 14px;
         }
 
@@ -394,9 +317,7 @@
 
         &__state {
             min-height: 240px;
-
             padding: 36px 18px;
-
             border-radius: var(--radius-md);
 
             h4 {
@@ -410,10 +331,7 @@
     }
 }
 
-// ==========================================
-// Одна карточка в ряду
-// ==========================================
-
+// Одна карточка
 @media (max-width: 480px) {
     .event-history {
         &__grid {
@@ -427,10 +345,7 @@
     }
 }
 
-// ==========================================
 // Уменьшение анимаций
-// ==========================================
-
 @media (prefers-reduced-motion: reduce) {
     .event-history {
         &__year {

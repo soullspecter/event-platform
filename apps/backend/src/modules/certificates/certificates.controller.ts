@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, StreamableFile, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
+import type { FastifyRequest } from 'fastify';
 
 import { JwtAuthGuard } from '../auth/jwt/jwt-auth.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -10,7 +10,9 @@ import { CertificatesStorageService } from './certificates-storage.service';
 import { CertificateGenerationService } from './services/certificate-generation.service';
 import { CertificateFontService } from './services/certificate-font.service';
 
-type AuthenticatedRequest = Request & { user: AuthUser };
+type AuthenticatedRequest = FastifyRequest & {
+    user: AuthUser;
+};
 
 @Controller('certificates')
 @UseGuards(JwtAuthGuard)
@@ -23,26 +25,20 @@ export class CertificatesController {
 
     @Post('upload')
     @UseGuards(RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     upload(@Body() dto: UploadCertificateFileDto) {
         return this.storage.upload(dto.fileName, dto.category, dto.contentType, dto.base64);
     }
 
-
     @Post('fonts/seed')
     @UseGuards(RolesGuard)
-    @Roles('admin')
+    @Roles('admin', 'employee')
     seedFonts() {
         return this.fontLibrary.seedBuiltinFonts();
     }
 
-    /**
-     * Пользователь получает сертификат мероприятия, на которое он зарегистрирован.
-     * Идентификатор пользователя берётся только из проверенного JWT, а не из запроса.
-     */
-
     @Get('my')
-    async getMyCertificates(@Req() request: AuthenticatedRequest) {
+    getMyCertificates(@Req() request: AuthenticatedRequest) {
         return this.generation.getMyCertificates(request.user.userId);
     }
 
@@ -56,7 +52,7 @@ export class CertificatesController {
         });
     }
 
-        @Get('fonts')
+    @Get('fonts')
     getFonts() {
         return this.fontLibrary.findAll();
     }
