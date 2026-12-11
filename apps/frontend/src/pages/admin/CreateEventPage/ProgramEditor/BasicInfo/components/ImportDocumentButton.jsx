@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import '../BasicInfo/BasicInfoEditor.scss';
+import './ImportDocumentButton.scss';
 
 export default function ImportDocumentButton({ onImported }) {
     const [isUploading, setIsUploading] = useState(false);
 
     const handleFileUpload = async (event) => {
-        const file = event.target.files?.[0];
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+
         if (!file) return;
 
         setIsUploading(true);
+
         const formData = new FormData();
         formData.append('file', file);
 
@@ -35,30 +38,16 @@ export default function ImportDocumentButton({ onImported }) {
             alert('Произошла ошибка: ' + error.message);
         } finally {
             setIsUploading(false);
-            event.target.value = '';
+            input.value = '';
         }
     };
 
     return (
         <div className="import-document">
-            <label
-                style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    cursor: isUploading ? 'not-allowed' : 'pointer',
-                    padding: '10px 16px',
-                    background: isUploading ? '#e0e0e0' : '#eaf4ff',
-                    color: isUploading ? '#888888' : 'var(--color-primary)',
-                    border: '1px dashed #c8d9ee',
-                    borderRadius: '8px',
-                    fontWeight: 600,
-                    fontSize: '14px',
-                    transition: 'all 0.2s',
-                }}
-            >
-                <input type="file" accept=".doc,.docx,.md" onChange={handleFileUpload} disabled={isUploading} style={{ display: 'none' }} />
-                <span>{isUploading ? 'ИИ анализирует документ' : 'Загрузить положение (ИИ)'}</span>
+            <label className={`import-document__button ${isUploading ? 'is-loading' : ''}`}>
+                <input type="file" accept=".doc,.docx,.md" onChange={handleFileUpload} disabled={isUploading} />
+
+                <span>{isUploading ? 'ИИ анализирует документ...' : 'Загрузить положение (ИИ)'}</span>
             </label>
         </div>
     );

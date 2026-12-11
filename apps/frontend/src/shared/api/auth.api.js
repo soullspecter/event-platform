@@ -87,6 +87,27 @@ export const authApi = {
         return saveSession(data);
     },
 
+    async createModeratorInvitation() {
+        const token = sessionStorage.getItem(TOKEN_KEY);
+        if (!token) throw new Error('Необходимо войти в аккаунт.');
+        return request('/auth/moderator-invitations', { method: 'POST', token });
+    },
+
+    async getModeratorInvitation(invitationToken) {
+        return request(`/auth/moderator-invitations/${encodeURIComponent(invitationToken)}`);
+    },
+
+    async registerModeratorInvitation(invitationToken, form) {
+        const data = await request(`/auth/moderator-invitations/${encodeURIComponent(invitationToken)}/register`, {
+            method: 'POST',
+            body: {
+                email: form.email.trim(), firstName: form.firstName.trim(), lastName: form.lastName.trim(),
+                middleName: form.middleName?.trim() || undefined, birthDate: form.birthDate, password: form.password,
+            },
+        });
+        return saveSession(data);
+    },
+
     async login(form) {
         const data = await request('/auth/login', {
             method: 'POST',

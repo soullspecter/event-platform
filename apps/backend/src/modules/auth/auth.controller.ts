@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards, Param } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
 
 import { AuthService } from './auth.service';
@@ -7,6 +7,7 @@ import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './jwt/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RegisterModeratorInvitationDto } from './dto/register-moderator-invitation.dto';
 
 interface AuthenticatedRequest extends FastifyRequest {
     user: {
@@ -19,6 +20,24 @@ interface AuthenticatedRequest extends FastifyRequest {
 @Controller('auth')
 export class AuthController {
     constructor(private readonly authService: AuthService) {}
+
+    @Post('moderator-invitations')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    async createModeratorInvitation(@Req() req: AuthenticatedRequest) {
+        return this.authService.createModeratorInvitation(req.user.userId);
+    }
+
+    @Get('moderator-invitations/:token')
+    async getModeratorInvitation(@Param('token') token: string) {
+        return this.authService.getModeratorInvitation(token);
+    }
+
+    @Post('moderator-invitations/:token/register')
+    @HttpCode(HttpStatus.CREATED)
+    async registerModeratorByInvitation(@Param('token') token: string, @Body() dto: RegisterModeratorInvitationDto) {
+        return this.authService.registerModeratorByInvitation(token, dto);
+    }
 
     @Post('register')
     @HttpCode(HttpStatus.CREATED)

@@ -231,11 +231,9 @@ export default function HomePage() {
 
             <section className="event-calendar" id="event-calendar" aria-labelledby="event-calendar-title">
                 <div className="event-calendar__heading">
-                    <div>
-                        <h2 className="event-calendar__title" id="event-calendar-title">
-                            Когда увидимся?
-                        </h2>
-                    </div>
+                    <h2 className="event-calendar__title" id="event-calendar-title">
+                        Когда увидимся?
+                    </h2>
                 </div>
 
                 <div className="date-picker">
@@ -288,9 +286,7 @@ export default function HomePage() {
 
                 <div className="event-results">
                     <div className="event-results__heading">
-                        <div>
-                            <h3 className="event-results__title">{selectedDay ? headingDate : 'Есть ради чего выйти'}</h3>
-                        </div>
+                        <h3 className="event-results__title">{selectedDay ? headingDate : 'Есть ради чего выйти'}</h3>
                     </div>
 
                     {loadingEvents ? (

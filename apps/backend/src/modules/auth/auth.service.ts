@@ -1,8 +1,11 @@
-import { ConflictException, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, InternalServerErrorException, UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'crypto';
+import { ModeratorInvitation } from './entity/moderator-invitation.entity';
+import { RegisterModeratorInvitationDto } from './dto/register-moderator-invitation.dto';
 
 import { User } from '../users/entity/user.entity';
 import { Role } from '../users/entity/role.entity';
@@ -82,6 +85,56 @@ export class AuthService {
             }
             throw error;
         }
+    }
+
+
+    async createModeratorInvitation(createdBy: number) {
+        const token = randomBytes(32).toString('base64url');
+        const tokenHash = createHash('sha256').update(token).digest('hex');
+        const invitationRepo = this.dataSource.getRepository(ModeratorInvitation);
+        const invitation = invitationRepo.create({
+            tokenHash, createdBy,
+            expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+            usedAt: null, revokedAt: null,
+        });
+        await invitationRepo.save(invitation);
+        return { token, invitationId: invitation.id, expiresAt: invitation.expiresAt };
+    }
+
+    async getModeratorInvitation(token: string) {
+        if (!token || token.length > 200) throw new NotFoundException('Приглашение не найдено');
+        const tokenHash = createHash('sha256').update(token).digest('hex');
+        const invitation = await this.dataSource.getRepository(ModeratorInvitation).findOne({ where: { tokenHash } });
+        if (!invitation || invitation.usedAt || invitation.revokedAt || invitation.expiresAt <= new Date()) {
+            throw new NotFoundException('Приглашение недействительно или срок его действия истёк');
+        }
+        return { valid: true, expiresAt: invitation.expiresAt };
+    }
+
+    async registerModeratorByInvitation(token: string, dto: RegisterModeratorInvitationDto) {
+        const tokenHash = createHash('sha256').update(token || '').digest('hex');
+        const email = dto.email.trim().toLowerCase();
+        const passwordHash = await bcrypt.hash(dto.password, 12);
+        return this.dataSource.transaction(async (manager) => {
+            const invitations = manager.getRepository(ModeratorInvitation);
+            const invitation = await invitations.createQueryBuilder('invitation')
+                .setLock('pessimistic_write').where('invitation.tokenHash = :tokenHash', { tokenHash }).getOne();
+            if (!invitation || invitation.usedAt || invitation.revokedAt || invitation.expiresAt <= new Date()) {
+                throw new NotFoundException('Приглашение недействительно или уже использовано');
+            }
+            const users = manager.getRepository(User);
+            if (await users.findOne({ where: { email } })) throw new ConflictException('Пользователь с таким email уже существует');
+            const role = await manager.getRepository(Role).findOne({ where: { roleName: 'moderator' } });
+            if (!role) throw new InternalServerErrorException('Роль moderator не найдена. Добавьте её в таблицу roles.');
+            const user = await users.save(users.create({
+                email, passwordHash, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(),
+                middleName: dto.middleName?.trim() || null, birthDate: dto.birthDate,
+                roleId: role.roleId, role,
+            }));
+            invitation.usedAt = new Date();
+            await invitations.save(invitation);
+            return this.createAuthResponse(user, [role.roleName]);
+        });
     }
 
     async login(dto: LoginDto) {

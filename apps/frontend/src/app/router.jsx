@@ -12,7 +12,9 @@ import DraftsPage from '../pages/admin/CreateEventPage/Drafts/DraftsPage.jsx';
 import QuestionnairesAdminPage from '../pages/admin/CreateEventPage/ProgramEditor/QuestionnairesEditor/QuestionnairesEditor.jsx';
 
 import QuestionnairesPage from '../pages/QuestionnairesPage/QuestionnairesPage.jsx';
+import ModeratorsPage from '../pages/admin/ModeratorsPage/ModeratorsPage.jsx';
 import { authApi } from '../shared/api/auth.api.js';
+import ModeratorInvitationPage from '../pages/ModeratorInvitationPage/ModeratorInvitationPage.jsx';
 
 function AdminRoute({ children }) {
     const user = authApi.getUser();
@@ -32,6 +34,7 @@ export default function AppRouter() {
     return (
         <BrowserRouter>
             <Routes>
+                <Route path="/register-moderator" element={<ModeratorInvitationPage />} />
                 <Route element={<MainLayout />}>
                     {/* Главная */}
                     <Route path="/" element={<HomePage />} />
@@ -62,6 +65,16 @@ export default function AppRouter() {
                         element={
                             <AdminRoute>
                                 <DraftsPage />
+                            </AdminRoute>
+                        }
+                    />
+
+                    {/* Управление модераторами */}
+                    <Route
+                        path="/admin/moderators"
+                        element={
+                            <AdminRoute>
+                                <ModeratorsPage />
                             </AdminRoute>
                         }
                     />

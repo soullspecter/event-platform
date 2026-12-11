@@ -6,16 +6,10 @@ import { SaveCertificateTemplateDto } from './dto/save-event-certificates.dto';
 
 @Injectable()
 export class CertificatesService {
-    async replaceForEvent(
-        manager: EntityManager,
-        eventId: number,
-        items: SaveCertificateTemplateDto[],
-    ): Promise<void> {
+    async replaceForEvent(manager: EntityManager, eventId: number, items: SaveCertificateTemplateDto[]): Promise<void> {
         // По требованиям проекта на одно мероприятие назначается ровно один шаблон.
         if (items.length > 1) {
-            throw new BadRequestException(
-                'Для одного мероприятия можно сохранить только один шаблон сертификата.',
-            );
+            throw new BadRequestException('Для одного мероприятия можно сохранить только один шаблон сертификата.');
         }
 
         const templateRepo = manager.getRepository(CertificateTemplate);
@@ -26,9 +20,7 @@ export class CertificatesService {
             relations: { fields: true },
         });
         const existingIds = new Set(existing.map((item) => item.templateId));
-        const incomingIds = new Set(
-            items.filter((item) => item.templateId).map((item) => item.templateId),
-        );
+        const incomingIds = new Set(items.filter((item) => item.templateId).map((item) => item.templateId));
 
         const removedIds = [...existingIds].filter((id) => !incomingIds.has(id));
         if (removedIds.length) {
@@ -37,18 +29,14 @@ export class CertificatesService {
 
         for (const item of items) {
             if (!item.fields?.length) {
-                throw new BadRequestException(
-                    'Для шаблона необходимо настроить область ФИО.',
-                );
+                throw new BadRequestException('Для шаблона необходимо настроить область ФИО.');
             }
 
             let template: CertificateTemplate;
             if (item.templateId) {
                 const found = existing.find((row) => row.templateId === item.templateId);
                 if (!found) {
-                    throw new BadRequestException(
-                        `Шаблон сертификата ${item.templateId} не принадлежит этому мероприятию.`,
-                    );
+                    throw new BadRequestException(`Шаблон сертификата ${item.templateId} не принадлежит этому мероприятию.`);
                 }
                 template = found;
             } else {
@@ -62,9 +50,7 @@ export class CertificatesService {
             template.pageWidth = String(item.pageWidth);
             template.pageHeight = String(item.pageHeight);
             template.previewPath = item.previewPath ?? null;
-            template.issuanceStartsAt = item.issuanceStartsAt
-                ? this.parseYekaterinburgDateTime(item.issuanceStartsAt)
-                : null;
+            template.issuanceStartsAt = item.issuanceStartsAt ? this.parseYekaterinburgDateTime(item.issuanceStartsAt) : null;
 
             const savedTemplate = await templateRepo.save(template);
             await fieldRepo.delete({ templateId: savedTemplate.templateId });
@@ -75,15 +61,13 @@ export class CertificatesService {
                     x: String(field.x),
                     y: String(field.y),
                     unit: field.unit || 'percent',
-                    textTemplate:
-                        field.textTemplate || '{last_name} {first_name} {middle_name}',
+                    textTemplate: field.textTemplate || '{last_name} {first_name} {middle_name}',
                     fontName: field.fontName || 'Arial',
                     fontSize: String(field.fontSize ?? 24),
                     fontStyle: field.fontStyle || 'normal',
                     fontColor: field.fontColor || '#000000',
                     maxWidth: field.maxWidth == null ? null : String(field.maxWidth),
-                    fieldHeight:
-                        field.fieldHeight == null ? null : String(field.fieldHeight),
+                    fieldHeight: field.fieldHeight == null ? null : String(field.fieldHeight),
                     lineWrap: field.lineWrap ?? true,
                     lineHeight: String(field.lineHeight ?? 1.2),
                     textAlign: field.textAlign || 'center',
@@ -99,57 +83,43 @@ export class CertificatesService {
      * но не содержит часовой пояс. Преобразуем его в абсолютный момент времени.
      */
     private parseYekaterinburgDateTime(value: string): Date {
-    if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(value)) {
-        const parsed = new Date(value);
+        if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(value)) {
+            const parsed = new Date(value);
 
-        if (Number.isNaN(parsed.getTime())) {
-            throw new BadRequestException(
-                'Некорректное время начала выдачи сертификата.',
-            );
+            if (Number.isNaN(parsed.getTime())) {
+                throw new BadRequestException('Некорректное время начала выдачи сертификата.');
+            }
+
+            return parsed;
         }
 
-        return parsed;
+        const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+
+        if (!match) {
+            throw new BadRequestException('Некорректное время начала выдачи сертификата.');
+        }
+
+        const [, year, month, day, hour, minute, second = '0'] = match;
+
+        const y = Number(year);
+        const m = Number(month);
+        const d = Number(day);
+        const h = Number(hour);
+        const min = Number(minute);
+        const sec = Number(second);
+
+        // Проверяем календарную дату и время, чтобы Date.UTC
+        // не нормализовал некорректные значения автоматически.
+        const check = new Date(Date.UTC(y, m - 1, d, h, min, sec));
+
+        if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d || h > 23 || min > 59 || sec > 59) {
+            throw new BadRequestException('Некорректное время начала выдачи сертификата.');
+        }
+
+        // Екатеринбург — UTC+05:00.
+        return new Date(Date.UTC(y, m - 1, d, h - 5, min, sec));
     }
-
-    const match =
-        /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
-
-    if (!match) {
-        throw new BadRequestException(
-            'Некорректное время начала выдачи сертификата.',
-        );
-    }
-
-    const [, year, month, day, hour, minute, second = '0'] = match;
-
-    const y = Number(year);
-    const m = Number(month);
-    const d = Number(day);
-    const h = Number(hour);
-    const min = Number(minute);
-    const sec = Number(second);
-
-    // Проверяем календарную дату и время, чтобы Date.UTC
-    // не нормализовал некорректные значения автоматически.
-    const check = new Date(Date.UTC(y, m - 1, d, h, min, sec));
-
-    if (
-        check.getUTCFullYear() !== y ||
-        check.getUTCMonth() !== m - 1 ||
-        check.getUTCDate() !== d ||
-        h > 23 ||
-        min > 59 ||
-        sec > 59
-    ) {
-        throw new BadRequestException(
-            'Некорректное время начала выдачи сертификата.',
-        );
-    }
-
-    // Екатеринбург — UTC+05:00.
-    return new Date(Date.UTC(y, m - 1, d, h - 5, min, sec));
-}
- async findForEvent(manager: EntityManager, eventId: number) {
+    async findForEvent(manager: EntityManager, eventId: number) {
         return manager.getRepository(CertificateTemplate).find({
             where: { eventId },
             relations: { fields: true },

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { X, CalendarPlus, FileText, History, ClipboardList } from 'lucide-react';
+import { X, CalendarPlus, FileText, History, ClipboardList, Users } from 'lucide-react';
 
 import './SideBar.scss';
 
@@ -27,6 +27,11 @@ export default function SideBar({ isOpen, onClose, isAdmin, eventId, isRegistere
                 <div className="sidebar__content">
                     {isAdmin && (
                         <>
+                            <Link to="/admin/moderators" className={`sidebar__action${pathname.startsWith('/admin/moderators') ? ' sidebar__action--active' : ''}`} onClick={onClose}>
+                                <Users size={18} strokeWidth={2} />
+                                <span>Модераторы</span>
+                            </Link>
+
                             <Link to="/events/create" className="sidebar__action sidebar__action--primary" onClick={onClose}>
                                 <CalendarPlus size={18} strokeWidth={2} />
                                 <span>Создать мероприятие</span>

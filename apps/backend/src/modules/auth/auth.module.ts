@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { User } from '../users/entity/user.entity';
 import { Role } from '../users/entity/role.entity';
+import { ModeratorInvitation } from './entity/moderator-invitation.entity';
 
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
@@ -13,7 +14,7 @@ import { JwtStrategy } from './jwt/jwt.strategy';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([User, Role]),
+        TypeOrmModule.forFeature([User, Role, ModeratorInvitation]),
         PassportModule.register({ defaultStrategy: 'jwt' }),
         JwtModule.registerAsync({
             inject: [ConfigService],

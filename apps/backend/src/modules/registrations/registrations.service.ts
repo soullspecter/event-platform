@@ -26,7 +26,7 @@ export class RegistrationsService {
         }
 
         try {
-            const reg = this.regRepo.create({ userId, eventId, qrCodeId: null });
+            const reg = this.regRepo.create({ userId, eventId });
             return await this.regRepo.save(reg);
         } catch (err) {
             if (err instanceof QueryFailedError) {

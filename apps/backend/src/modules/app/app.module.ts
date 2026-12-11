@@ -8,6 +8,7 @@ import { EventsModule } from '../events-module/events/events.module';
 import { QuestionnairesModule } from '../questionnaires/questionnaires.module';
 import { RegistrationsModule } from '../registrations/registrations.module';
 import { ProgramSelectionsModule } from '../program-selections/program-selections.module';
+import { AttendanceModule } from '../attendance/attendance.module';
 
 @Module({
     imports: [
@@ -41,6 +42,7 @@ import { ProgramSelectionsModule } from '../program-selections/program-selection
         QuestionnairesModule,
         RegistrationsModule,
         ProgramSelectionsModule,
+        AttendanceModule,
     ],
 })
 export class AppModule {}
