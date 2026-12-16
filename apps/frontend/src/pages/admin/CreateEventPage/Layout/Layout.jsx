@@ -148,6 +148,7 @@ export default function Layout() {
                     });
 
                     setPrograms(normalizePrograms(data.programs));
+
                     setCommonSchedule(normalizeCommonSchedule(data.commonScheduleByDate));
                 }
             } catch (err) {
@@ -168,12 +169,63 @@ export default function Layout() {
         };
     }, [routeEventId]);
 
+    // Импорт мероприятия из документа.
+    function handleImported(data) {
+        if (!data || !Array.isArray(data.programs) || !Array.isArray(data.commonSchedule)) {
+            throw new Error('Некорректный результат импорта');
+        }
+
+        if (saving) {
+            throw new Error('Дождитесь окончания сохранения');
+        }
+
+        if (
+            (currentEventId || event.title || event.description || event.startDate || event.endDate || programs.length || commonSchedule.length) &&
+            !window.confirm('Заменить основную информацию и расписание данными из документа?')
+        ) {
+            return;
+        }
+
+        const importedEvent = normalizeEvent(data);
+        const importedPrograms = normalizePrograms(data.programs);
+        const importedCommon = normalizeCommonSchedule(data.commonSchedule);
+
+        setEvent((prev) => ({
+            ...prev,
+            ...importedEvent,
+            status: prev.status,
+        }));
+
+        setPrograms(importedPrograms);
+        setCommonSchedule(importedCommon);
+        setActiveProgramDate('');
+
+        setError('');
+
+        setNotice('Документ обработан. Проверьте данные и сохраните мероприятие.');
+    }
+
     // Сохранение черновика или публикация.
     async function handleSave(publish = false) {
         if (saving) return;
 
         setError('');
         setNotice('');
+
+        // При публикации проверяем только даты.
+        // Время окончания определяется на Backend по расписанию.
+        if (publish || event.status === 'published') {
+            if (!event.startDate || !event.endDate) {
+                setError('Укажите даты начала и окончания мероприятия.');
+                return;
+            }
+
+            if (event.endDate < event.startDate) {
+                setError('Дата окончания не может быть раньше даты начала.');
+                return;
+            }
+        }
+
         if ((event.certificates || []).some((certificate) => !certificate.pdfFilePath)) {
             setError('Для каждого добавленного сертификата сначала загрузите PDF, JPG или PNG либо удалите пустую запись.');
             return;
@@ -284,7 +336,7 @@ export default function Layout() {
             {activeTab === 'program' && dates.length > 0 && (
                 <div className="event-editor__date-tabs" aria-label="Даты мероприятия">
                     {dates.map((date) => (
-                        <button type="button" key={date} className={selectedProgramDate === date ? 'is-active' : ''} onClick={() => setActiveProgramDate(date)}>
+                        <button type="button" key={date} className={`event-editor__date-tab ${selectedProgramDate === date ? 'is-active' : ''}`} onClick={() => setActiveProgramDate(date)}>
                             {formatDate(date)}
                         </button>
                     ))}
@@ -295,7 +347,7 @@ export default function Layout() {
             <div className="event-editor__workspace">
                 <section className="event-editor__panel">
                     <div className="event-editor__tab-content">
-                        {activeTab === 'basic' && <BasicInfoEditor event={event} onEventChange={setEvent} />}
+                        {activeTab === 'basic' && <BasicInfoEditor event={event} onEventChange={setEvent} onImported={handleImported} />}
 
                         {activeTab === 'program' && (
                             <ProgramEditor

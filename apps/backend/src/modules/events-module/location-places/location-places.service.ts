@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { DatabaseService, DrizzleExecutor } from '../../../config/database.service';
 import { locationPlaces } from '../../../../drizzle/schema';
@@ -61,7 +61,7 @@ export class LocationPlacesService {
             address,
         });
 
-        const placeCondition = placeName === null ? isNull(locationPlaces.place) : eq(locationPlaces.place, placeName);
+        const placeCondition = sql`LOWER(TRIM(COALESCE(${locationPlaces.place}, ''))) = LOWER(TRIM(COALESCE(${placeName}, '')))`;
 
         const [existingPlace] = await tx
             .select({

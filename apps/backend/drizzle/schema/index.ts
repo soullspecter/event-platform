@@ -147,6 +147,8 @@ export const eventModerators = pgTable(
     {
         eventId: integer('event_id').notNull(),
         userId: integer('user_id').notNull(),
+        assignedAt: timestamp('assigned_at', { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+        revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
     },
     (table) => [primaryKey({ columns: [table.eventId, table.userId] }), index('idx_event_moderators_user').on(table.userId)],
 );
@@ -166,6 +168,7 @@ export const events = pgTable('events', {
     description: text('description'),
     startDate: date('start_date', { mode: 'string' }),
     endDate: date('end_date', { mode: 'string' }),
+    endsAt: timestamp('ends_at', { withTimezone: true, mode: 'date' }),
     status: varchar('status', { length: 20 }).default('draft').notNull(),
     eventTypeId: integer('event_type_id'),
 });

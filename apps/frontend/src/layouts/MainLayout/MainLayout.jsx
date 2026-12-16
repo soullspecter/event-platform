@@ -34,6 +34,21 @@ export default function MainLayout() {
         return () => { active = false; };
     }, []);
 
+    useEffect(() => {
+        const unsubscribe = authApi.subscribeSession(() => setUser(authApi.getUser()));
+        let running = false;
+        async function sync() {
+            if (running || !authApi.isSessionReady() || !authApi.getUser()) return;
+            running = true;
+            try { await authApi.getProfile(); }
+            catch { if (!authApi.getUser()) authApi.setUser(null); }
+            finally { running = false; }
+        }
+        const timer = window.setInterval(sync, 30_000);
+        window.addEventListener('focus', sync);
+        return () => { unsubscribe(); window.clearInterval(timer); window.removeEventListener('focus', sync); };
+    }, []);
+
     const handleRegistrationChange = useCallback((value) => {
         setRegistration({ eventId, registered: value });
     }, [eventId]);
@@ -54,6 +69,7 @@ export default function MainLayout() {
                 isOpen={isSidebarOpen}
                 onClose={closeSidebar}
                 isAdmin={canManage}
+                canMarkAttendance={canManage || roles.includes('moderator')}
                 eventId={eventId}
                 isRegistered={registered === true}
             />

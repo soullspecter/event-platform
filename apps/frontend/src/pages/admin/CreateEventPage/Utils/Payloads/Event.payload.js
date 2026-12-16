@@ -9,20 +9,28 @@ export function buildEventPayload({ event, programs, commonSchedule }) {
         description: toTrimmedOrNull(event.description),
         startDate: event.startDate || null,
         endDate: event.endDate || null,
+
         programs: buildProgramsPayload(programs),
+
         commonSchedule: buildCommonSchedulePayload(commonSchedule),
+
         questionnaires: buildQuestionnairesPayload(event.questionnaires || []),
+
         certificates: (event.certificates || []).map((certificate) => ({
             ...(certificate.templateId ? { templateId: Number(certificate.templateId) } : {}),
+
             name: certificate.name?.trim() || 'Сертификат',
             kind: certificate.kind || 'participant',
             pdfFilePath: certificate.pdfFilePath,
             pageWidth: Number(certificate.pageWidth),
             pageHeight: Number(certificate.pageHeight),
             previewPath: certificate.previewPath || null,
+
             issuanceStartsAt: certificate.issuanceStartsAt ? `${certificate.issuanceStartsAt}:00+05:00` : null,
+
             fields: (certificate.fields || []).map((field) => ({
                 ...(field.fieldId ? { fieldId: Number(field.fieldId) } : {}),
+
                 x: Number(field.x),
                 y: Number(field.y),
                 unit: 'percent',

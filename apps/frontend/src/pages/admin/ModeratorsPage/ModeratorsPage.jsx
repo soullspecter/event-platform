@@ -1,479 +1,281 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, UserPlus, Users, ShieldCheck, UserRound, Copy, Check, RefreshCw, ArrowUpRight, UserRoundMinus, Link2 } from 'lucide-react';
-
+import { useCallback, useEffect, useState } from 'react';
+import { Search, Users, UserRound, Copy, Check, RefreshCw, ArrowUpRight, UserRoundMinus, Link2 } from 'lucide-react';
 import { usersApi } from '../../../shared/api/users.api.js';
 import { authApi } from '../../../shared/api/auth.api.js';
 import './ModeratorsPage.scss';
 
-function getRoleName(user) {
-    return user.role?.roleName || user.role?.role_name || user.roleName || user.roles?.[0] || '';
-}
+const idOf = (u) => u.userId ?? u.id;
+const roleOf = (u) => u.role?.roleName || u.role?.role_name || u.roleName || u.roles?.[0] || '';
+const nameOf = (u) => [u.lastName, u.firstName, u.middleName].filter(Boolean).join(' ') || u.email;
+const arrayOf = (data) => (Array.isArray(data) ? data : data?.users || []);
+const dateTime = (value) => (value ? new Date(value).toLocaleString('ru-RU', { timeZone: 'Asia/Yekaterinburg' }) : '—');
 
-function getUserId(user) {
-    return user.userId ?? user.id;
-}
-
-function getFullName(user) {
-    return [user.lastName, user.firstName, user.middleName].filter(Boolean).join(' ') || user.email;
-}
-
-function getErrorMessage(error) {
-    return error?.message || 'Произошла ошибка. Попробуйте ещё раз.';
-}
-
-const initialForm = {
-    firstName: '',
-    lastName: '',
-    middleName: '',
-    email: '',
-    birthDate: '',
-};
-
-export default function ModeratorsPage() {
-    const [moderators, setModerators] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [pageError, setPageError] = useState('');
-    const [activeTab, setActiveTab] = useState('search');
-
+function EventPicker({ picker, onClose, onConfirm }) {
+    const [events, setEvents] = useState([]);
     const [query, setQuery] = useState('');
-    const [searchResults, setSearchResults] = useState([]);
-    const [searching, setSearching] = useState(false);
-    const [searchError, setSearchError] = useState('');
-    const [updatingId, setUpdatingId] = useState(null);
-
-    const [form, setForm] = useState(initialForm);
-    const [creating, setCreating] = useState(false);
-    const [createError, setCreateError] = useState('');
-    const [createdAccount, setCreatedAccount] = useState(null);
-    const [copied, setCopied] = useState(false);
-
-    const [invitation, setInvitation] = useState(null);
-    const [invitationLoading, setInvitationLoading] = useState(false);
-    const [invitationCopied, setInvitationCopied] = useState(false);
-
-    // Получение списка модераторов без изменения React-состояния.
-    const fetchModerators = useCallback(async () => {
-        const result = await usersApi.getAll();
-
-        const users = Array.isArray(result) ? result : result?.users || [];
-
-        return users.filter((user) => getRoleName(user) === 'moderator');
-    }, []);
-
-    // Первоначальная загрузка.
+    const [selected, setSelected] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
     useEffect(() => {
         let active = true;
-
-        async function initialize() {
-            try {
-                const users = await fetchModerators();
-
-                if (active) {
-                    setModerators(users);
-                    setPageError('');
-                }
-            } catch (error) {
-                if (active) {
-                    setPageError(getErrorMessage(error));
-                }
-            } finally {
-                if (active) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        initialize();
-
+        Promise.all([usersApi.getAvailableEvents(), picker.user ? usersApi.getModeratorEvents(idOf(picker.user)) : []])
+            .then(([available, assigned]) => {
+                if (active) setEvents(available.filter((e) => !assigned.some((a) => a.active && a.eventId === e.eventId)));
+            })
+            .catch((e) => {
+                if (active) setError(e.message);
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
         return () => {
             active = false;
         };
-    }, [fetchModerators]);
-
-    // Обновление списка после действий пользователя.
-    async function loadModerators() {
-        setLoading(true);
-        setPageError('');
-
+    }, [picker]);
+    useEffect(() => {
+        const handler = (e) => {
+            if (e.key === 'Escape' && !busy) onClose();
+        };
+        window.addEventListener('keydown', handler);
+        return () => window.removeEventListener('keydown', handler);
+    }, [busy, onClose]);
+    const visible = events.filter((e) => (e.title || '').toLowerCase().includes(query.trim().toLowerCase()));
+    async function confirm() {
+        if (!selected || busy) return;
+        setBusy(true);
+        setError('');
         try {
-            const users = await fetchModerators();
-            setModerators(users);
-        } catch (error) {
-            setPageError(getErrorMessage(error));
+            await onConfirm(selected);
+            onClose();
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setBusy(false);
+        }
+    }
+    return (
+        <div className="moderator-picker-overlay" onClick={() => !busy && onClose()}>
+            <section className="moderator-picker" role="dialog" aria-modal="true" aria-label="Выбор мероприятия" onClick={(e) => e.stopPropagation()}>
+                <h2>{picker.user ? `Назначение: ${nameOf(picker.user)}` : 'Мероприятие для приглашения'}</h2>
+                <div className="moderators-page__search-field">
+                    <Search size={19} />
+                    <input
+                        autoFocus
+                        value={query}
+                        onChange={(e) => {
+                            setQuery(e.target.value);
+                            setSelected(null);
+                        }}
+                        placeholder="Поиск мероприятия"
+                    />
+                </div>
+                {error && (
+                    <p role="alert" className="moderators-page__alert moderators-page__alert--error">
+                        {error}
+                    </p>
+                )}
+                <div className="moderator-picker__list">
+                    {loading ? (
+                        <p>Загрузка...</p>
+                    ) : !visible.length ? (
+                        <p>Доступных мероприятий нет.</p>
+                    ) : (
+                        visible.map((e) => (
+                            <button type="button" key={e.eventId} aria-pressed={selected?.eventId === e.eventId} disabled={busy} onClick={() => setSelected(e)}>
+                                <strong>{e.title || 'Без названия'}</strong>
+                                <span>
+                                    {e.startDate} — {e.endDate} · до {dateTime(e.endsAt)}
+                                </span>
+                            </button>
+                        ))
+                    )}
+                </div>
+                <div className="moderator-picker__actions">
+                    <button type="button" disabled={busy} onClick={onClose}>
+                        Отмена
+                    </button>
+                    <button type="button" className="moderators-page__submit" disabled={!selected || busy} onClick={confirm}>
+                        {busy ? 'Сохранение...' : 'Подтвердить'}
+                    </button>
+                </div>
+            </section>
+        </div>
+    );
+}
+
+export default function ModeratorsPage() {
+    const [tab, setTab] = useState('search');
+    const [query, setQuery] = useState('');
+    const [results, setResults] = useState([]);
+    const [searched, setSearched] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const [moderators, setModerators] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [picker, setPicker] = useState(null);
+    const [invitation, setInvitation] = useState(null);
+    const [copied, setCopied] = useState(false);
+    const load = useCallback(async () => {
+        setLoading(true);
+        try {
+            const users = arrayOf(await usersApi.getAll());
+            const rows = await Promise.all(
+                users.filter((u) => roleOf(u) === 'moderator').map(async (u) => ({ ...u, assignments: (await usersApi.getModeratorEvents(idOf(u))).filter((e) => e.active) })),
+            );
+            setModerators(rows.filter((u) => u.assignments.length));
+            setResults((old) => old.map((u) => users.find((v) => idOf(v) === idOf(u)) || u));
+        } catch (e) {
+            setError(e.message);
         } finally {
             setLoading(false);
         }
-    }
-
-    const currentModeratorIds = useMemo(() => new Set(moderators.map((user) => String(getUserId(user)))), [moderators]);
-
-    // Поиск пользователей.
-    async function handleSearch(event) {
-        event.preventDefault();
-
-        if (query.trim().length < 2) {
-            setSearchError('Введите минимум 2 символа для поиска.');
-            return;
-        }
-
+    }, []);
+    useEffect(() => {
+        void load();
+    }, [load]);
+    async function search(e) {
+        e.preventDefault();
+        if (query.trim().length < 2) return;
         setSearching(true);
-        setSearchError('');
-
+        setError('');
         try {
-            const result = await usersApi.search(query.trim());
-
-            setSearchResults(Array.isArray(result) ? result : result?.users || []);
-        } catch (error) {
-            setSearchError(getErrorMessage(error));
-            setSearchResults([]);
+            setResults(arrayOf(await usersApi.search(query.trim())).filter((u) => ['user', 'moderator'].includes(roleOf(u))));
+            setSearched(true);
+        } catch (e) {
+            setError(e.message);
         } finally {
             setSearching(false);
         }
     }
-
-    // Назначение модератора.
-    async function handlePromote(user) {
-        const id = getUserId(user);
-
-        setUpdatingId(id);
-        setSearchError('');
-
-        try {
-            await usersApi.updateRole(id, 'moderator');
-
-            setSearchResults((current) =>
-                current.map((item) =>
-                    String(getUserId(item)) === String(id)
-                        ? {
-                              ...item,
-                              role: {
-                                  ...(item.role || {}),
-                                  roleName: 'moderator',
-                              },
-                          }
-                        : item,
-                ),
-            );
-
-            await loadModerators();
-        } catch (error) {
-            setSearchError(getErrorMessage(error));
-        } finally {
-            setUpdatingId(null);
+    async function confirm(event) {
+        if (picker.user) {
+            await usersApi.assignModerator(idOf(picker.user), event.eventId);
+            await load();
+        } else {
+            const result = await authApi.createModeratorInvitation(event.eventId);
+            setInvitation({ ...result, title: event.title, url: `${window.location.origin}/register-moderator?token=${encodeURIComponent(result.token)}` });
+            setCopied(false);
         }
     }
-
-    // Снятие роли модератора.
-    async function handleRemove(user) {
-        const id = getUserId(user);
-
-        setUpdatingId(id);
-        setPageError('');
-
+    async function revoke(user, event) {
+        if (busy || !window.confirm(`Отозвать полномочия на мероприятии «${event.title}»?`)) return;
+        setBusy(true);
+        setError('');
         try {
-            await usersApi.updateRole(id, 'user');
-
-            setModerators((current) => current.filter((item) => String(getUserId(item)) !== String(id)));
-        } catch (error) {
-            setPageError(getErrorMessage(error));
+            await usersApi.revokeModerator(idOf(user), event.eventId);
+            await load();
+        } catch (e) {
+            setError(e.message);
         } finally {
-            setUpdatingId(null);
+            setBusy(false);
         }
     }
-
-    // Изменение полей формы.
-    function updateForm(event) {
-        const { name, value } = event.target;
-
-        setForm((current) => ({
-            ...current,
-            [name]: value,
-        }));
-    }
-
-    // Создание аккаунта модератора.
-    async function handleCreate(event) {
-        event.preventDefault();
-
-        setCreating(true);
-        setCreateError('');
-        setCreatedAccount(null);
-
-        try {
-            const result = await usersApi.createModerator(form);
-
-            setCreatedAccount(result);
-            setForm(initialForm);
-
-            await loadModerators();
-        } catch (error) {
-            setCreateError(getErrorMessage(error));
-        } finally {
-            setCreating(false);
-        }
-    }
-
-    // Создание приглашения.
-    async function handleCreateInvitation() {
-        setInvitationLoading(true);
-        setCreateError('');
-        setInvitation(null);
-
-        try {
-            const result = await authApi.createModeratorInvitation();
-
-            setInvitation({
-                ...result,
-                url: `${window.location.origin}/register-moderator?token=${encodeURIComponent(result.token)}`,
-            });
-        } catch (error) {
-            setCreateError(getErrorMessage(error));
-        } finally {
-            setInvitationLoading(false);
-        }
-    }
-
-    // Копирование ссылки.
-    async function copyInvitation() {
-        if (!invitation?.url) return;
-
+    async function copy() {
         try {
             await navigator.clipboard.writeText(invitation.url);
-
-            setInvitationCopied(true);
-
-            window.setTimeout(() => setInvitationCopied(false), 1800);
-        } catch {
-            setCreateError('Не удалось скопировать ссылку.');
-        }
-    }
-
-    // Копирование пароля.
-    async function copyPassword() {
-        if (!createdAccount?.generatedPassword) return;
-
-        try {
-            await navigator.clipboard.writeText(createdAccount.generatedPassword);
-
             setCopied(true);
-
-            window.setTimeout(() => setCopied(false), 1800);
         } catch {
-            setCreateError('Не удалось скопировать пароль. Выделите его и скопируйте вручную.');
+            setError('Не удалось скопировать ссылку. Скопируйте её вручную.');
         }
     }
-
+    function userRow(user) {
+        return (
+            <article className="moderators-page__user" key={idOf(user)}>
+                <div className="moderators-page__avatar">
+                    <UserRound size={20} />
+                </div>
+                <div className="moderators-page__user-info">
+                    <strong>{nameOf(user)}</strong>
+                    <span>{user.email}</span>
+                </div>
+                <span className={`moderators-page__role ${roleOf(user) === 'moderator' ? 'moderators-page__role--moderator' : ''}`}>{roleOf(user) === 'moderator' ? 'Модератор' : 'Пользователь'}</span>
+                <button type="button" className="moderators-page__small-action" onClick={() => setPicker({ user })}>
+                    <ArrowUpRight size={16} />
+                    Назначить
+                </button>
+            </article>
+        );
+    }
     return (
         <main className="moderators-page">
             <header className="moderators-page__header">
-                <div>
-                    <span className="moderators-page__eyebrow">АДМИНИСТРИРОВАНИЕ</span>
-
-                    <h1>Управление модераторами</h1>
-
-                    <p>Назначайте модераторов из существующих пользователей или создавайте новые аккаунты.</p>
-                </div>
-
-                <div className="moderators-page__header-icon">
-                    <ShieldCheck size={28} />
-                </div>
+                <h1>Управление модераторами</h1>
             </header>
-
             <section className="moderators-page__summary">
                 <div className="moderators-page__summary-icon">
                     <Users size={21} />
                 </div>
-
                 <div>
                     <strong>{moderators.length}</strong>
                     <span>Действующих модераторов</span>
                 </div>
-
-                <button type="button" className="moderators-page__refresh" onClick={loadModerators} disabled={loading}>
-                    <RefreshCw size={16} className={loading ? 'is-spinning' : ''} />
+                <button type="button" className="moderators-page__refresh" disabled={loading} onClick={load}>
+                    <RefreshCw size={16} />
                     Обновить
                 </button>
             </section>
-
+            {error && (
+                <p role="alert" className="moderators-page__alert moderators-page__alert--error">
+                    {error}
+                </p>
+            )}
             <section className="moderators-page__workspace">
-                <div className="moderators-page__tabs" role="tablist" aria-label="Добавление модератора">
-                    <button type="button" role="tab" aria-selected={activeTab === 'search'} className={activeTab === 'search' ? 'is-active' : ''} onClick={() => setActiveTab('search')}>
+                <div className="moderators-page__tabs" role="tablist">
+                    <button role="tab" aria-selected={tab === 'search'} className={tab === 'search' ? 'is-active' : ''} onClick={() => setTab('search')}>
                         <Search size={17} />
                         Найти пользователя
                     </button>
-
-                    <button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'is-active' : ''} onClick={() => setActiveTab('create')}>
-                        <UserPlus size={17} />
-                        Создать аккаунт
-                    </button>
-
-                    <button type="button" role="tab" aria-selected={activeTab === 'invite'} className={activeTab === 'invite' ? 'is-active' : ''} onClick={() => setActiveTab('invite')}>
+                    <button role="tab" aria-selected={tab === 'invite'} className={tab === 'invite' ? 'is-active' : ''} onClick={() => setTab('invite')}>
                         <Link2 size={17} />
                         Пригласить по ссылке
                     </button>
                 </div>
-
-                {activeTab === 'search' ? (
+                {tab === 'search' ? (
                     <div className="moderators-page__tab-panel">
                         <div className="moderators-page__section-heading">
                             <h2>Назначить существующего пользователя</h2>
-                            <p>Найдите аккаунт по имени, фамилии или адресу электронной почты.</p>
+                            <p>Найдите пользователя и выберите мероприятие.</p>
                         </div>
-
-                        <form className="moderators-page__search" onSubmit={handleSearch}>
+                        <form className="moderators-page__search" onSubmit={search}>
                             <div className="moderators-page__search-field">
                                 <Search size={19} />
-                                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Например, Иван Иванов или ivan@mail.com" />
+                                <input
+                                    value={query}
+                                    onChange={(e) => {
+                                        setQuery(e.target.value);
+                                        setSearched(false);
+                                        setResults([]);
+                                    }}
+                                    placeholder="ФИО или email"
+                                />
                             </div>
-
-                            <button type="submit" disabled={searching || query.trim().length < 2}>
-                                {searching ? 'Ищем...' : 'Найти'}
-                            </button>
+                            <button disabled={searching || query.trim().length < 2}>{searching ? 'Ищем...' : 'Найти'}</button>
                         </form>
-
-                        {searchError && (
-                            <p className="moderators-page__alert moderators-page__alert--error" role="alert">
-                                {searchError}
-                            </p>
-                        )}
-
-                        {searchResults.length > 0 && (
-                            <div className="moderators-page__results">
-                                {searchResults.map((user) => {
-                                    const id = getUserId(user);
-
-                                    const isModerator = getRoleName(user) === 'moderator' || currentModeratorIds.has(String(id));
-
-                                    return (
-                                        <article className="moderators-page__user" key={id}>
-                                            <div className="moderators-page__avatar">
-                                                <UserRound size={20} />
-                                            </div>
-
-                                            <div className="moderators-page__user-info">
-                                                <strong>{getFullName(user)}</strong>
-                                                <span>{user.email}</span>
-                                            </div>
-
-                                            <span className={`moderators-page__role ${isModerator ? 'moderators-page__role--moderator' : ''}`}>{isModerator ? 'Модератор' : 'Пользователь'}</span>
-
-                                            <button type="button" className="moderators-page__small-action" onClick={() => handlePromote(user)} disabled={isModerator || updatingId === id}>
-                                                {isModerator ? (
-                                                    <>
-                                                        <Check size={16} />
-                                                        Назначен
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <ArrowUpRight size={16} />
-                                                        Назначить
-                                                    </>
-                                                )}
-                                            </button>
-                                        </article>
-                                    );
-                                })}
-                            </div>
-                        )}
-
-                        {!searching && query.trim().length >= 2 && searchResults.length === 0 && !searchError && (
-                            <div className="moderators-page__empty-small">По этому запросу ничего не найдено.</div>
-                        )}
-                    </div>
-                ) : activeTab === 'create' ? (
-                    <div className="moderators-page__tab-panel">
-                        <div className="moderators-page__section-heading">
-                            <h2>Создать аккаунт модератора</h2>
-                            <p>Система создаст пароль из 8 символов. Сохраните его и передайте новому модератору.</p>
+                        <div className="moderators-page__results">
+                            {results.map(userRow)}
+                            {searched && !results.length && <p>Пользователи не найдены.</p>}
                         </div>
-
-                        <form className="moderators-page__form" onSubmit={handleCreate}>
-                            <label>
-                                Фамилия
-                                <input name="lastName" value={form.lastName} onChange={updateForm} required maxLength={100} />
-                            </label>
-
-                            <label>
-                                Имя
-                                <input name="firstName" value={form.firstName} onChange={updateForm} required maxLength={100} />
-                            </label>
-
-                            <label>
-                                Отчество <span>(необязательно)</span>
-                                <input name="middleName" value={form.middleName} onChange={updateForm} maxLength={100} />
-                            </label>
-
-                            <label>
-                                Email
-                                <input name="email" type="email" value={form.email} onChange={updateForm} required maxLength={255} />
-                            </label>
-
-                            <label>
-                                Дата рождения
-                                <input name="birthDate" type="date" value={form.birthDate} onChange={updateForm} required />
-                            </label>
-
-                            {createError && (
-                                <p className="moderators-page__alert moderators-page__alert--error" role="alert">
-                                    {createError}
-                                </p>
-                            )}
-
-                            <button className="moderators-page__submit" type="submit" disabled={creating}>
-                                <UserPlus size={17} />
-                                {creating ? 'Создаём аккаунт...' : 'Создать модератора'}
-                            </button>
-                        </form>
-
-                        {createdAccount?.generatedPassword && (
-                            <div className="moderators-page__password" role="status">
-                                <div>
-                                    <strong>Аккаунт создан</strong>
-                                    <p>{createdAccount.user?.email || form.email || 'Новый модератор'} — сохраните пароль, он больше не будет показан.</p>
-                                </div>
-
-                                <div className="moderators-page__password-value">
-                                    <code>{createdAccount.generatedPassword}</code>
-
-                                    <button type="button" onClick={copyPassword} aria-label="Скопировать пароль">
-                                        {copied ? <Check size={18} /> : <Copy size={18} />}
-                                        {copied ? 'Скопировано' : 'Копировать'}
-                                    </button>
-                                </div>
-                            </div>
-                        )}
                     </div>
                 ) : (
                     <div className="moderators-page__tab-panel">
                         <div className="moderators-page__section-heading">
-                            <h2>Приглашение для регистрации</h2>
-                            <p>Создайте одноразовую ссылку. Она действует 48 часов, а роль модератора назначается автоматически после регистрации.</p>
+                            <h2>Приглашение модератора</h2>
+                            <p>Выберите мероприятие. Одноразовая ссылка действует до 48 часов, пока мероприятие доступно для назначения.</p>
                         </div>
-
-                        <button className="moderators-page__submit" type="button" onClick={handleCreateInvitation} disabled={invitationLoading}>
+                        <button type="button" className="moderators-page__submit" onClick={() => setPicker({})}>
                             <Link2 size={17} />
-                            {invitationLoading ? 'Создаём ссылку...' : 'Создать ссылку приглашения'}
+                            Создать ссылку приглашения
                         </button>
-
-                        {createError && (
-                            <p className="moderators-page__alert moderators-page__alert--error" role="alert">
-                                {createError}
-                            </p>
-                        )}
-
-                        {invitation?.url && (
-                            <div className="moderators-page__password" role="status">
-                                <div>
-                                    <strong>Ссылка готова</strong>
-                                    <p>Отправьте её будущему модератору. После использования она станет недействительной.</p>
-                                </div>
-
+                        {invitation && (
+                            <div className="moderators-page__password">
+                                <strong>{invitation.title}</strong>
+                                <p>Срок ссылки: {dateTime(invitation.expiresAt)} (ЕКБ)</p>
                                 <div className="moderators-page__password-value">
                                     <code className="moderators-page__invite-url">{invitation.url}</code>
-
-                                    <button type="button" onClick={copyInvitation}>
-                                        {invitationCopied ? <Check size={18} /> : <Copy size={18} />}
-                                        {invitationCopied ? 'Скопировано' : 'Копировать'}
+                                    <button type="button" onClick={copy}>
+                                        {copied ? <Check size={18} /> : <Copy size={18} />} {copied ? 'Скопировано' : 'Копировать'}
                                     </button>
                                 </div>
                             </div>
@@ -481,49 +283,38 @@ export default function ModeratorsPage() {
                     </div>
                 )}
             </section>
-
             <section className="moderators-page__list-section">
                 <div className="moderators-page__section-heading">
-                    <div>
-                        <h2>Действующие модераторы</h2>
-                        <p>Здесь можно снять права модератора. Аккаунт пользователя останется.</p>
-                    </div>
+                    <h2>Действующие модераторы</h2>
+                    <p>Полномочия прекращаются через 30 минут после окончания мероприятия.</p>
                 </div>
-
-                {pageError && (
-                    <p className="moderators-page__alert moderators-page__alert--error" role="alert">
-                        {pageError}
-                    </p>
-                )}
-
                 {loading ? (
-                    <div className="moderators-page__empty">Загружаем список...</div>
-                ) : moderators.length === 0 ? (
-                    <div className="moderators-page__empty">Пока нет назначенных модераторов.</div>
+                    <p>Загрузка...</p>
+                ) : !moderators.length ? (
+                    <p>Нет назначенных модераторов.</p>
                 ) : (
                     <div className="moderators-page__moderator-list">
-                        {moderators.map((user) => (
-                            <article className="moderators-page__user" key={getUserId(user)}>
-                                <div className="moderators-page__avatar moderators-page__avatar--active">
-                                    <ShieldCheck size={20} />
-                                </div>
-
-                                <div className="moderators-page__user-info">
-                                    <strong>{getFullName(user)}</strong>
-                                    <span>{user.email}</span>
-                                </div>
-
-                                <span className="moderators-page__role moderators-page__role--moderator">Модератор</span>
-
-                                <button type="button" className="moderators-page__remove" onClick={() => handleRemove(user)} disabled={updatingId === getUserId(user)}>
-                                    <UserRoundMinus size={16} />
-                                    Снять роль
-                                </button>
-                            </article>
+                        {moderators.map((u) => (
+                            <div className="moderator-assignment-card" key={idOf(u)}>
+                                {userRow(u)}
+                                {u.assignments.map((e) => (
+                                    <div className="moderator-assignment" key={e.eventId}>
+                                        <div>
+                                            <strong>{e.title}</strong>
+                                            <span>Полномочия до {dateTime(new Date(new Date(e.endsAt).getTime() + 1800000))} (ЕКБ)</span>
+                                        </div>
+                                        <button type="button" className="moderators-page__remove" disabled={busy} onClick={() => revoke(u, e)}>
+                                            <UserRoundMinus size={16} />
+                                            Отозвать
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
                         ))}
                     </div>
                 )}
             </section>
+            {picker && <EventPicker picker={picker} onClose={() => setPicker(null)} onConfirm={confirm} />}
         </main>
     );
 }

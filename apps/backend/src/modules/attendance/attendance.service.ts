@@ -1,16 +1,32 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, exists } from 'drizzle-orm';
 
+import { activeModeratorEvent } from '../../common/utils/moderator-access.util';
 import { DatabaseService } from '../../config/database.service';
 import { decryptPii } from '../../common/crypto/encryption.util';
-import { events, registrations, users } from '../../../drizzle/schema';
+import { events, registrations, users, eventModerators } from '../../../drizzle/schema';
+import type { AuthUser } from '../auth/types/jwt-payload.type';
 import type { AttendanceStatus } from '../registrations/registration.types';
 
 @Injectable()
 export class AttendanceService {
     constructor(private readonly database: DatabaseService) {}
 
-    async getEvents() {
+    private eventAccess(user: AuthUser, eventId = events.eventId) {
+        const published = eq(events.status, 'published');
+        if (user.roles.includes('admin') || user.roles.includes('employee')) return published;
+        return and(
+            published,
+            exists(
+                this.database.db
+                    .select({ id: eventModerators.eventId })
+                    .from(eventModerators)
+                    .where(and(eq(eventModerators.eventId, eventId), eq(eventModerators.userId, user.userId), activeModeratorEvent())),
+            ),
+        );
+    }
+
+    async getEvents(user: AuthUser) {
         return this.database.db
             .select({
                 eventId: events.eventId,
@@ -20,10 +36,11 @@ export class AttendanceService {
                 status: events.status,
             })
             .from(events)
+            .where(this.eventAccess(user))
             .orderBy(desc(events.startDate), desc(events.eventId));
     }
 
-    async getEventParticipants(eventId: number) {
+    async getEventParticipants(eventId: number, user: AuthUser) {
         const [event] = await this.database.db
             .select({
                 eventId: events.eventId,
@@ -32,7 +49,7 @@ export class AttendanceService {
                 endDate: events.endDate,
             })
             .from(events)
-            .where(eq(events.eventId, eventId))
+            .where(and(eq(events.eventId, eventId), this.eventAccess(user)))
             .limit(1);
 
         if (!event) {
@@ -51,11 +68,20 @@ export class AttendanceService {
                 firstName: users.firstName,
                 lastName: users.lastName,
                 middleName: users.middleName,
-                email: users.email,
             })
             .from(registrations)
             .leftJoin(users, eq(users.userId, registrations.userId))
-            .where(eq(registrations.eventId, eventId))
+            .where(
+                and(
+                    eq(registrations.eventId, eventId),
+                    exists(
+                        this.database.db
+                            .select({ id: events.eventId })
+                            .from(events)
+                            .where(and(eq(events.eventId, registrations.eventId), this.eventAccess(user))),
+                    ),
+                ),
+            )
             .orderBy(asc(registrations.registeredAt), asc(registrations.registrationId));
 
         const participants = rows.map((item) => ({
@@ -72,7 +98,6 @@ export class AttendanceService {
                           firstName: decryptPii(item.firstName),
                           lastName: decryptPii(item.lastName),
                           middleName: decryptPii(item.middleName),
-                          email: decryptPii(item.email),
                       }
                     : null,
         }));
@@ -89,15 +114,25 @@ export class AttendanceService {
         };
     }
 
-    async updateAttendance(registrationId: number, moderatorId: number, status: Exclude<AttendanceStatus, 'pending'>) {
+    async updateAttendance(registrationId: number, user: AuthUser, status: Exclude<AttendanceStatus, 'pending'>) {
         const [saved] = await this.database.db
             .update(registrations)
             .set({
                 attendanceStatus: status,
                 attendanceMarkedAt: new Date(),
-                attendanceMarkedBy: moderatorId,
+                attendanceMarkedBy: user.userId,
             })
-            .where(eq(registrations.registrationId, registrationId))
+            .where(
+                and(
+                    eq(registrations.registrationId, registrationId),
+                    exists(
+                        this.database.db
+                            .select({ id: events.eventId })
+                            .from(events)
+                            .where(and(eq(events.eventId, registrations.eventId), this.eventAccess(user))),
+                    ),
+                ),
+            )
             .returning({
                 registrationId: registrations.registrationId,
                 eventId: registrations.eventId,

@@ -10,22 +10,22 @@ import { UpdateAttendanceDto } from './dto/update-attendance.dto';
 
 @Controller('attendance')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'employee')
+@Roles('admin', 'employee', 'moderator')
 export class AttendanceController {
-    constructor(private readonly moderatorService: AttendanceService) {}
+    constructor(private readonly attendanceService: AttendanceService) {}
 
     @Get('events')
-    getEvents() {
-        return this.moderatorService.getEvents();
+    getEvents(@CurrentUser() user: AuthUser) {
+        return this.attendanceService.getEvents(user);
     }
 
     @Get('events/:eventId/participants')
-    getEventParticipants(@Param('eventId', ParseIntPipe) eventId: number) {
-        return this.moderatorService.getEventParticipants(eventId);
+    getEventParticipants(@Param('eventId', ParseIntPipe) eventId: number, @CurrentUser() user: AuthUser) {
+        return this.attendanceService.getEventParticipants(eventId, user);
     }
 
     @Patch('registrations/:registrationId/attendance')
     updateAttendance(@Param('registrationId', ParseIntPipe) registrationId: number, @Body() dto: UpdateAttendanceDto, @CurrentUser() user: AuthUser) {
-        return this.moderatorService.updateAttendance(registrationId, user.userId, dto.status);
+        return this.attendanceService.updateAttendance(registrationId, user, dto.status);
     }
 }

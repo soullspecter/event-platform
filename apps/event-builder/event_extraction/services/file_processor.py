@@ -8,10 +8,10 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = BASE_DIR / "data" / "json"
 
 
-def process_file(input_path: Path) -> Path:
+def process_file(input_path: Path, locations: list[dict]) -> Path:
     markdown = input_path.read_text(encoding="utf-8")
 
-    result = extract_event(markdown)
+    result = extract_event(markdown, locations)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 

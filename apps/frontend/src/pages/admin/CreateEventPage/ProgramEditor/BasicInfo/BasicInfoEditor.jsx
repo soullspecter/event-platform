@@ -1,17 +1,14 @@
 import './BasicInfoEditor.scss';
 import '../ProgramEditor/ProgramEditor.scss';
 import ImportDocumentButton from '../BasicInfo/components/ImportDocumentButton';
-export default function BasicInfoEditor({ event, onEventChange }) {
+
+export default function BasicInfoEditor({ event, onEventChange, onImported }) {
     const update = (field, value) => onEventChange((current) => ({ ...current, [field]: value }));
 
     return (
         <section className="basic-info-editor">
             <div className="basic-info-editor__section">
-                <ImportDocumentButton
-                    onImported={(eventId) => {
-                        window.location.href = `/events/${eventId}/edit`;
-                    }}
-                />
+                <ImportDocumentButton onImported={onImported} />
 
                 <div className="field">
                     <label htmlFor="event-title">Название мероприятия</label>
@@ -34,6 +31,7 @@ export default function BasicInfoEditor({ event, onEventChange }) {
                         <label htmlFor="event-start-date">Дата начала</label>
                         <input id="event-start-date" type="date" value={event.startDate ?? ''} max={event.endDate || undefined} onChange={(e) => update('startDate', e.target.value)} />
                     </div>
+
                     <div className="field">
                         <label htmlFor="event-end-date">Дата окончания</label>
                         <input id="event-end-date" type="date" value={event.endDate ?? ''} min={event.startDate || undefined} onChange={(e) => update('endDate', e.target.value)} />

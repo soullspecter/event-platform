@@ -13,9 +13,12 @@ import { SessionService } from './session.service';
 
 import { ACCESS_TOKEN_ALGORITHM, ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, ACCESS_TOKEN_TTL } from './auth.constants';
 
+import { UsersModule } from '../users/users.module';
+
 @Module({
     imports: [
         DatabaseModule,
+        UsersModule,
         RedisModule,
         PassportModule.register({
             defaultStrategy: 'jwt',

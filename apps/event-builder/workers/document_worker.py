@@ -10,7 +10,7 @@ from document_processing.table_processing import process_column_filter
 from event_extraction.extraction.event_extractor import extract_event
 
 
-def process_document(filename: str, content: bytes) -> dict:
+def process_document(filename: str, content: bytes, locations: list[dict]) -> dict:
     suffix = Path(filename).suffix.lower()
 
     if suffix not in (".doc", ".docx", ".md"):
@@ -62,7 +62,7 @@ def process_document(filename: str, content: bytes) -> dict:
             encoding="utf-8"
         )
 
-        return extract_event(markdown)
+        return extract_event(markdown, locations)
 
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

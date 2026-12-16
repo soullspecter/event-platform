@@ -469,3 +469,16 @@
 }
 
 .moderators-page__invite-url { display:block; max-width:100%; overflow-wrap:anywhere; white-space:normal; font-size:12px; letter-spacing:0; }
+
+.moderator-picker-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: #0007; }
+.moderator-picker { width: min(100%, 620px); max-height: 85dvh; overflow: auto; padding: 24px; border-radius: 16px; background: var(--color-surface, white); color: var(--color-text); display: grid; gap: 16px; }
+.moderator-picker h2 { margin: 0; font-size: 21px; }
+.moderator-picker__list { display: grid; gap: 8px; max-height: 42vh; overflow: auto; }
+.moderator-picker__list button { display: grid; gap: 6px; text-align: left; padding: 12px; background: transparent; color: inherit; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; }
+.moderator-picker__list button[aria-pressed=true] { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.moderator-picker__list span, .moderator-assignment span { font-size: 13px; color: var(--color-text-secondary); }
+.moderator-picker__actions { display: flex; justify-content: flex-end; gap: 12px; }
+.moderator-picker__actions > button:first-child { padding: 10px 16px; background: transparent; color: inherit; border: 1px solid var(--color-border); border-radius: 8px; }
+.moderator-assignment-card { border: 1px solid var(--color-border); border-radius: 12px; padding: 8px; }
+.moderator-assignment { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-top: 1px solid var(--color-border); flex-wrap: wrap; }
+.moderator-assignment > div { display: grid; gap: 5px; }

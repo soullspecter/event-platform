@@ -8,12 +8,14 @@ import { eq } from 'drizzle-orm';
 import { DatabaseService } from '../../config/database.service';
 import { EncryptionService } from '../../common/crypto/encryption.service';
 
-import { users, roles, moderatorInvitations, eventModerators } from '../../../drizzle/schema';
+import { users, roles, moderatorInvitations } from '../../../drizzle/schema';
 
 import { RegisterModeratorInvitationDto } from './dto/register-moderator-invitation.dto';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { SessionService } from './session.service';
+
+import { ModeratorAccessService } from '../users/moderator-access.service';
 
 const MODERATOR_INVITATION_TTL_MS = 48 * 60 * 60 * 1000;
 
@@ -27,6 +29,7 @@ export class AuthService {
         private readonly jwtService: JwtService,
         private readonly sessions: SessionService,
         private readonly encryption: EncryptionService,
+        private readonly moderatorAccess: ModeratorAccessService,
     ) {}
 
     private normalizeEmail(email: string): string {
@@ -146,10 +149,6 @@ export class AuthService {
         return this.createUser(dto, 'employee');
     }
 
-    // ============================================================
-    // MODERATOR INVITATIONS
-    // ============================================================
-
     private getModeratorInvitationStatus(invitation: { status: StoredInvitationStatus; createdAt: Date }): ModeratorInvitationStatus {
         if (invitation.status !== 'pending') {
             return invitation.status;
@@ -160,7 +159,8 @@ export class AuthService {
         return Date.now() >= expiresAt ? 'expired' : 'pending';
     }
 
-    async createModeratorInvitation(eventId?: number) {
+    async createModeratorInvitation(eventId: number) {
+        await this.moderatorAccess.assertEventAvailable(this.database.db, eventId);
         const token = randomBytes(32).toString('base64url');
         const tokenHash = createHash('sha256').update(token).digest('hex');
 
@@ -168,7 +168,7 @@ export class AuthService {
             .insert(moderatorInvitations)
             .values({
                 tokenHash,
-                eventId: eventId ?? null,
+                eventId,
                 status: 'pending',
             })
             .returning({
@@ -178,6 +178,7 @@ export class AuthService {
 
         return {
             token,
+            eventId,
             invitationId: invitation.id,
             createdAt: invitation.createdAt,
             expiresAt: new Date(invitation.createdAt.getTime() + MODERATOR_INVITATION_TTL_MS),
@@ -206,10 +207,20 @@ export class AuthService {
             throw new NotFoundException('Приглашение не найдено');
         }
 
-        const status = this.getModeratorInvitationStatus({
+        let status = this.getModeratorInvitationStatus({
             status: invitation.status,
             createdAt: invitation.createdAt,
         });
+
+        if (status === 'pending') {
+            try {
+                if (invitation.eventId == null) throw new ConflictException();
+                await this.moderatorAccess.assertEventAvailable(this.database.db, invitation.eventId);
+            } catch (error) {
+                if (!(error instanceof ConflictException)) throw error;
+                status = 'expired';
+            }
+        }
 
         return {
             valid: status === 'pending',
@@ -269,10 +280,10 @@ export class AuthService {
                     throw new ConflictException('Пользователь с таким email уже существует');
                 }
 
-                const [role] = await tx.select().from(roles).where(eq(roles.roleName, 'moderator')).limit(1);
+                const [role] = await tx.select().from(roles).where(eq(roles.roleName, 'user')).limit(1);
 
                 if (!role) {
-                    throw new InternalServerErrorException('Роль moderator не найдена');
+                    throw new InternalServerErrorException('Роль user не найдена');
                 }
 
                 const [createdUser] = await tx
@@ -289,15 +300,8 @@ export class AuthService {
                     })
                     .returning();
 
-                // Старый сценарий приглашения создаёт глобальную роль moderator.
-                // Если приглашение дополнительно привязано к мероприятию,
-                // сохраняем и связь event_moderators.
-                if (invitation.eventId !== null) {
-                    await tx.insert(eventModerators).values({
-                        eventId: invitation.eventId,
-                        userId: createdUser.userId,
-                    });
-                }
+                if (invitation.eventId == null) throw new ConflictException('Приглашение без мероприятия');
+                await this.moderatorAccess.assignInTransaction(tx, createdUser.userId, invitation.eventId);
 
                 await tx.update(moderatorInvitations).set({ status: 'accepted' }).where(eq(moderatorInvitations.id, invitation.id));
 
@@ -311,6 +315,19 @@ export class AuthService {
             }
             throw error;
         }
+    }
+
+    async acceptModeratorInvitation(token: string, userId: number) {
+        if (!token || token.length > 200) throw new NotFoundException('Приглашение не найдено');
+        const tokenHash = createHash('sha256').update(token).digest('hex');
+        return this.database.db.transaction(async tx => {
+            const [invitation] = await tx.select().from(moderatorInvitations).where(eq(moderatorInvitations.tokenHash, tokenHash)).for('update').limit(1);
+            if (!invitation) throw new NotFoundException('Приглашение не найдено');
+            if (this.getModeratorInvitationStatus(invitation) !== 'pending' || invitation.eventId == null) throw new ConflictException('Приглашение недействительно');
+            await this.moderatorAccess.assignInTransaction(tx, userId, invitation.eventId);
+            await tx.update(moderatorInvitations).set({ status: 'accepted' }).where(eq(moderatorInvitations.id, invitation.id));
+            return { success: true, eventId: invitation.eventId, role: 'moderator' };
+        });
     }
 
     async cancelModeratorInvitation(invitationId: string) {
@@ -407,6 +424,11 @@ export class AuthService {
             throw new InternalServerErrorException('Роль пользователя не найдена');
         }
 
+        if (row.roleName === 'moderator') {
+            await this.moderatorAccess.reconcileUser(row.user.userId);
+            const profile = await this.getProfile(row.user.userId);
+            return this.createAuthResponse(row.user, profile.roles[0] ?? 'user');
+        }
         return this.createAuthResponse(row.user, row.roleName);
     }
 
@@ -416,6 +438,7 @@ export class AuthService {
         }
 
         const session = await this.sessions.getSessionForRefresh(refreshToken);
+        await this.moderatorAccess.reconcileUser(session.userId);
 
         const [row] = await this.database.db
             .select({

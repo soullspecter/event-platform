@@ -23,6 +23,10 @@ export class SaveEventDto {
     @IsDateString()
     endDate?: string | null;
 
+    // Legacy clients may still send this field; the server ignores it.
+    @IsOptional()
+    endsAt?: string | null;
+
     @IsOptional()
     @IsArray()
     @ValidateNested({ each: true })

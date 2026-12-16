@@ -1,4 +1,6 @@
 from pathlib import Path
+import argparse
+from event_extraction.services.location_catalog import read_catalog
 
 from dotenv import load_dotenv
 
@@ -11,6 +13,10 @@ PROJECT_DIR = BASE_DIR.parent
 
 def main() -> None:
     load_dotenv(PROJECT_DIR / ".env")
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--locations-json", type=Path, required=True)
+    locations = read_catalog(parser.parse_args().locations_json)
 
     source = PROJECT_DIR / "data" / "markdown"
 
@@ -27,7 +33,7 @@ def main() -> None:
 
     for input_path in files:
         print(f"\nОбрабатываю: {input_path.name}")
-        process_file(input_path)
+        process_file(input_path, locations)
 
 
 if __name__ == "__main__":

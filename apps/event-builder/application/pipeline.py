@@ -32,7 +32,7 @@ def prepare_documents() -> Path:
     return markdown_dir
 
 
-def extract_markdown_files(markdown_dir: Path) -> None:
+def extract_markdown_files(markdown_dir: Path, locations: list[dict]) -> None:
     files = sorted(markdown_dir.glob("*.md"))
 
     if not files:
@@ -41,4 +41,4 @@ def extract_markdown_files(markdown_dir: Path) -> None:
 
     for input_path in files:
         print(f"\nОбрабатываю: {input_path.name}")
-        process_file(input_path)
+        process_file(input_path, locations)

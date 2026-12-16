@@ -1,18 +1,13 @@
 import {
     BadRequestException,
-    ConflictException,
     Injectable,
     NotFoundException,
-    InternalServerErrorException,
 } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
-import * as argon2 from 'argon2';
 import { asc, eq } from 'drizzle-orm';
 
 import { DatabaseService } from '../../config/database.service';
 import { users, roles } from '../../../drizzle/schema';
 import { EncryptionService } from '../../common/crypto/encryption.service';
-import { CreateModeratorDto } from './dto/create-moderator.dto';
 
 type UserWithRole = {
     userId: number;
@@ -44,22 +39,6 @@ export class UsersService {
             birthDate: this.encryption.decrypt(row.birthDate),
             role: row.role?.roleId ? row.role : null,
         };
-    }
-
-    private async getRole(roleName: 'user' | 'moderator') {
-        const [role] = await this.database.db
-            .select()
-            .from(roles)
-            .where(eq(roles.roleName, roleName))
-            .limit(1);
-
-        if (!role) {
-            throw new InternalServerErrorException(
-                `Роль ${roleName} не найдена`,
-            );
-        }
-
-        return role;
     }
 
     private async findUserRecord(userId: number) {
@@ -153,118 +132,4 @@ export class UsersService {
             .slice(0, 20);
     }
 
-    async createModerator(dto: CreateModeratorDto) {
-        const email = dto.email.trim().toLowerCase();
-        const emailLookupHash =
-            this.encryption.emailLookupHash(email);
-
-        const [existing] = await this.database.db
-            .select({ userId: users.userId })
-            .from(users)
-            .where(eq(users.emailLookupHash, emailLookupHash))
-            .limit(1);
-
-        if (existing) {
-            throw new ConflictException(
-                'Пользователь с таким email уже существует',
-            );
-        }
-
-        const role = await this.getRole('moderator');
-
-        // Пароль показывается администратору только один раз.
-        const generatedPassword = randomBytes(6)
-            .toString('base64url')
-            .slice(0, 8);
-
-        const passwordHash = await argon2.hash(generatedPassword, {
-            type: argon2.argon2id,
-            memoryCost: 19456,
-            timeCost: 2,
-            parallelism: 1,
-        });
-
-        try {
-            const [createdUser] = await this.database.db
-                .insert(users)
-                .values({
-                    email: this.encryption.encrypt(email)!,
-                    emailLookupHash,
-                    passwordHash,
-                    firstName: this.encryption.encrypt(dto.firstName.trim())!,
-                    lastName: this.encryption.encrypt(dto.lastName.trim())!,
-                    middleName: this.encryption.encrypt(
-                        dto.middleName?.trim() || null,
-                    ),
-                    birthDate: this.encryption.encrypt(dto.birthDate)!,
-                    roleId: role.roleId,
-                })
-                .returning();
-
-            return {
-                user: {
-                    userId: createdUser.userId,
-                    email,
-                    firstName: dto.firstName.trim(),
-                    lastName: dto.lastName.trim(),
-                    middleName: dto.middleName?.trim() || null,
-                    birthDate: dto.birthDate,
-                    role: {
-                        roleId: role.roleId,
-                        roleName: role.roleName,
-                    },
-                },
-                generatedPassword,
-            };
-        } catch (error) {
-            if (this.isUniqueViolation(error)) {
-                throw new ConflictException(
-                    'Пользователь с таким email уже существует',
-                );
-            }
-            throw error;
-        }
-    }
-
-    async updateRole(userId: number, roleName: 'user' | 'moderator') {
-        const user = await this.findUserRecord(userId);
-        const role = await this.getRole(roleName);
-
-        if (user.role?.roleName === roleName) {
-            return this.decryptRow({
-                ...user,
-                role: {
-                    roleId: role.roleId,
-                    roleName: role.roleName,
-                },
-            });
-        }
-
-        await this.database.db
-            .update(users)
-            .set({ roleId: role.roleId })
-            .where(eq(users.userId, userId));
-
-        const updated = await this.findUserRecord(userId);
-        return this.decryptRow(updated);
-    }
-
-    private isUniqueViolation(error: unknown): boolean {
-        if (!error || typeof error !== 'object') {
-            return false;
-        }
-
-        const candidate = error as {
-            code?: string;
-            cause?: unknown;
-        };
-
-        if (candidate.code === '23505') {
-            return true;
-        }
-
-        return candidate.cause
-            ? this.isUniqueViolation(candidate.cause)
-            : false;
-    }
 }

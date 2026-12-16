@@ -130,6 +130,14 @@ export class AuthController {
         return this.authService.cancelModeratorInvitation(id);
     }
 
+    @Post('moderator-invitations/:token/accept')
+    @UseGuards(JwtAuthGuard)
+    @HttpCode(HttpStatus.OK)
+    async acceptModeratorInvitation(@Req() request: AuthenticatedRequest, @Param('token') token: string) {
+        this.assertTrustedOrigin(request);
+        return this.authService.acceptModeratorInvitation(token, request.user.userId);
+    }
+
     @Post('moderator-invitations/:token/register')
     @HttpCode(HttpStatus.CREATED)
     async registerModeratorByInvitation(@Req() request: FastifyRequest, @Param('token') token: string, @Body() dto: RegisterModeratorInvitationDto, @Res({ passthrough: true }) reply: FastifyReply) {

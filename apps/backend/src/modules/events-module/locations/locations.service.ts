@@ -15,22 +15,25 @@ export class LocationsService {
 
         this.validateLocation(name, address);
 
-        const existing = await this.findByContent(this.database.db, { name, address });
+        return this.database.db.transaction(async (tx) => {
+            await tx.execute(sql`SELECT pg_advisory_xact_lock(781234, 1)`);
+            const existing = await this.findByContent(tx, { name, address });
 
-        if (existing) {
-            return existing;
-        }
+            if (existing) {
+                return existing;
+            }
 
-        const [created] = await this.database.db.insert(locations).values({ name, address }).returning();
+            const [created] = await tx.insert(locations).values({ name, address }).returning();
 
-        if (!created) {
-            throw new ConflictException('Не удалось создать физическое место');
-        }
+            if (!created) {
+                throw new ConflictException('Не удалось создать физическое место');
+            }
 
-        return {
-            ...created,
-            places: [],
-        };
+            return {
+                ...created,
+                places: [],
+            };
+        });
     }
 
     async findAll() {
@@ -154,6 +157,7 @@ export class LocationsService {
             address: string | null;
         },
     ) {
+        await executor.execute(sql`SELECT pg_advisory_xact_lock(781234, 1)`);
         const [existing] = await executor
             .select()
             .from(locations)

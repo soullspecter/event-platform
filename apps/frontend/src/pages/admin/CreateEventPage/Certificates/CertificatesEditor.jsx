@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -165,19 +164,13 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
     }, []);
 
     // Определяем актуальный выбранный сертификат.
-    const activeSelectedId = items.some((item) => item.clientId === selectedId)
-        ? selectedId
-        : items[0]?.clientId || null;
+    const activeSelectedId = items.some((item) => item.clientId === selectedId) ? selectedId : items[0]?.clientId || null;
 
     const selected = items.find((item) => item.clientId === activeSelectedId) || null;
 
     const field = selected?.fields?.[0] || null;
 
-    const previewUrl =
-        localPreview?.clientId === activeSelectedId &&
-        localPreview?.filePath === selected?.pdfFilePath
-            ? localPreview.url
-            : selected?.pdfFilePath || '';
+    const previewUrl = localPreview?.clientId === activeSelectedId && localPreview?.filePath === selected?.pdfFilePath ? localPreview.url : selected?.pdfFilePath || '';
 
     // Освобождаем временные URL при замене предпросмотра или размонтировании.
     useEffect(() => {
@@ -269,11 +262,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
     useEffect(() => {
         if (!field?.fontName) return undefined;
 
-        const selectedFont = fonts.find(
-            (font) =>
-                font.family === field.fontName &&
-                font.style === field.fontStyle
-        );
+        const selectedFont = fonts.find((font) => font.family === field.fontName && font.style === field.fontStyle);
 
         const fontUrl = field.fontFilePath || selectedFont?.publicUrl;
 
@@ -281,14 +270,10 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
 
         let active = true;
 
-        const font = new FontFace(
-            field.fontName,
-            `url("${fontUrl}")`,
-            {
-                weight: field.fontStyle.includes('bold') ? '700' : '400',
-                style: field.fontStyle.includes('italic') ? 'italic' : 'normal',
-            }
-        );
+        const font = new FontFace(field.fontName, `url("${fontUrl}")`, {
+            weight: field.fontStyle.includes('bold') ? '700' : '400',
+            style: field.fontStyle.includes('italic') ? 'italic' : 'normal',
+        });
 
         font.load()
             .then((loaded) => {
@@ -312,11 +297,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
     }
 
     function updateCertificate(patch) {
-        emit(items.map((item) =>
-            item.clientId === activeSelectedId
-                ? { ...item, ...patch }
-                : item
-        ));
+        emit(items.map((item) => (item.clientId === activeSelectedId ? { ...item, ...patch } : item)));
     }
 
     function updateField(patch) {
@@ -401,9 +382,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
             } else {
                 const pdf = await PDFDocument.create();
 
-                const image = ext === 'png'
-                    ? await pdf.embedPng(sourceBytes)
-                    : await pdf.embedJpg(sourceBytes);
+                const image = ext === 'png' ? await pdf.embedPng(sourceBytes) : await pdf.embedJpg(sourceBytes);
 
                 pageWidthPt = (image.width * 72) / 300;
                 pageHeightPt = (image.height * 72) / 300;
@@ -426,11 +405,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
 
             const localUrl = URL.createObjectURL(pdfBlob);
 
-            const pdfFile = new File(
-                [pdfBlob],
-                `${file.name.replace(/\.[^.]+$/, '')}.pdf`,
-                { type: 'application/pdf' }
-            );
+            const pdfFile = new File([pdfBlob], `${file.name.replace(/\.[^.]+$/, '')}.pdf`, { type: 'application/pdf' });
 
             const base64 = await fileToBase64(pdfFile);
 
@@ -442,9 +417,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
             });
 
             updateCertificate({
-                name: selected.name === 'Новый сертификат'
-                    ? file.name.replace(/\.[^.]+$/, '')
-                    : selected.name,
+                name: selected.name === 'Новый сертификат' ? file.name.replace(/\.[^.]+$/, '') : selected.name,
 
                 pdfFilePath: uploaded.publicUrl,
                 previewPath: null,
@@ -549,15 +522,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
         dragRef.current = null;
     }
 
-    const displayFontSize =
-        pageWidthPx && selected && field
-            ? Math.max(
-                8,
-                field.fontSize * (
-                    pageWidthPx / ((selected.pageWidth * 72) / 25.4)
-                )
-            )
-            : field?.fontSize || 24;
+    const displayFontSize = pageWidthPx && selected && field ? Math.max(8, field.fontSize * (pageWidthPx / ((selected.pageWidth * 72) / 25.4))) : field?.fontSize || 24;
 
     return (
         <div className="cert-editor">
@@ -568,17 +533,10 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                         Сертификаты мероприятия
                     </h2>
 
-                    <p>
-                        Загрузите шаблоны и настройте расположение ФИО.
-                        Все изменения сохраняются общей кнопкой мероприятия.
-                    </p>
+                    <p>Загрузите шаблоны и настройте расположение ФИО. Все изменения сохраняются общей кнопкой мероприятия.</p>
                 </div>
 
-                <button
-                    type="button"
-                    className="cert-button cert-button--primary"
-                    onClick={addCertificate}
-                >
+                <button type="button" className="cert-button cert-button--primary" onClick={addCertificate}>
                     <Upload size={16} />
                     Добавить сертификат
                 </button>
@@ -591,26 +549,20 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                     </div>
 
                     {items.length === 0 ? (
-                        <div className="cert-editor__empty-list">
-                            Пока нет сертификатов. Добавьте первый шаблон.
-                        </div>
+                        <div className="cert-editor__empty-list">Пока нет сертификатов. Добавьте первый шаблон.</div>
                     ) : (
                         items.map((item) => (
                             <button
                                 type="button"
                                 key={item.clientId}
-                                className={`cert-editor__item ${
-                                    item.clientId === activeSelectedId ? 'is-active' : ''
-                                }`}
+                                className={`cert-editor__item ${item.clientId === activeSelectedId ? 'is-active' : ''}`}
                                 onClick={() => setSelectedId(item.clientId)}
                             >
                                 <FileText size={17} />
 
                                 <span>
                                     <strong>{item.name || 'Без названия'}</strong>
-                                    <small>
-                                        {item.pdfFilePath ? 'Шаблон загружен' : 'Ожидает загрузки'}
-                                    </small>
+                                    <small>{item.pdfFilePath ? 'Шаблон загружен' : 'Ожидает загрузки'}</small>
                                 </span>
                             </button>
                         ))
@@ -618,31 +570,18 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                 </aside>
 
                 {!selected ? (
-                    <section className="cert-editor__empty-workspace">
-                        Добавьте сертификат, чтобы открыть редактор.
-                    </section>
+                    <section className="cert-editor__empty-workspace">Добавьте сертификат, чтобы открыть редактор.</section>
                 ) : (
                     <section className="cert-editor__workspace">
                         <div className="cert-editor__top-fields">
                             <label>
                                 Название сертификата
-                                <input
-                                    value={selected.name || ''}
-                                    onChange={(event) =>
-                                        updateCertificate({ name: event.target.value })
-                                    }
-                                    maxLength={255}
-                                />
+                                <input value={selected.name || ''} onChange={(event) => updateCertificate({ name: event.target.value })} maxLength={255} />
                             </label>
 
                             <label>
                                 Тип
-                                <select
-                                    value={selected.kind || 'participant'}
-                                    onChange={(event) =>
-                                        updateCertificate({ kind: event.target.value })
-                                    }
-                                >
+                                <select value={selected.kind || 'participant'} onChange={(event) => updateCertificate({ kind: event.target.value })}>
                                     <option value="participant">Участник</option>
                                     <option value="speaker">Спикер</option>
                                     <option value="volunteer">Волонтёр</option>
@@ -674,26 +613,18 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                             <label className="cert-button cert-button--secondary">
                                 <Upload size={16} />
 
-                                {selected.pdfFilePath
-                                    ? 'Заменить шаблон'
-                                    : 'Загрузить PDF / JPG / PNG'}
+                                {selected.pdfFilePath ? 'Заменить шаблон' : 'Загрузить PDF / JPG / PNG'}
 
                                 <input
                                     type="file"
                                     accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                                     hidden
                                     disabled={busy}
-                                    onChange={(event) =>
-                                        handleTemplateUpload(event.target.files?.[0])
-                                    }
+                                    onChange={(event) => handleTemplateUpload(event.target.files?.[0])}
                                 />
                             </label>
 
-                            <button
-                                type="button"
-                                className="cert-button cert-button--danger"
-                                onClick={removeCertificate}
-                            >
+                            <button type="button" className="cert-button cert-button--danger" onClick={removeCertificate}>
                                 <Trash2 size={16} />
                                 Удалить сертификат
                             </button>
@@ -715,10 +646,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                 >
                                     {previewUrl ? (
                                         <>
-                                            <canvas
-                                                ref={canvasRef}
-                                                className="cert-editor__pdf-canvas"
-                                            />
+                                            <canvas ref={canvasRef} className="cert-editor__pdf-canvas" />
 
                                             {field && (
                                                 <div
@@ -731,30 +659,18 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                                         color: field.fontColor,
                                                         fontFamily: `"${field.fontName}", Arial, sans-serif`,
                                                         fontSize: `${displayFontSize}px`,
-                                                        fontWeight: field.fontStyle.includes('bold')
-                                                            ? 700
-                                                            : 400,
-                                                        fontStyle: field.fontStyle.includes('italic')
-                                                            ? 'italic'
-                                                            : 'normal',
+                                                        fontWeight: field.fontStyle.includes('bold') ? 700 : 400,
+                                                        fontStyle: field.fontStyle.includes('italic') ? 'italic' : 'normal',
                                                         textAlign: field.textAlign,
-                                                        whiteSpace: field.lineWrap
-                                                            ? 'pre-wrap'
-                                                            : 'nowrap',
-                                                        overflowWrap: field.lineWrap
-                                                            ? 'anywhere'
-                                                            : 'normal',
+                                                        whiteSpace: field.lineWrap ? 'pre-wrap' : 'nowrap',
+                                                        overflowWrap: field.lineWrap ? 'anywhere' : 'normal',
                                                     }}
-                                                    onPointerDown={(event) =>
-                                                        startDrag(event, 'move')
-                                                    }
+                                                    onPointerDown={(event) => startDrag(event, 'move')}
                                                     onPointerMove={moveDrag}
                                                     onPointerUp={stopDrag}
                                                     onPointerCancel={stopDrag}
                                                 >
-                                                    <span>
-                                                        {testName || 'Фамилия Имя Отчество'}
-                                                    </span>
+                                                    <span>{testName || 'Фамилия Имя Отчество'}</span>
 
                                                     <button
                                                         type="button"
@@ -774,16 +690,12 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                     ) : (
                                         <div className="cert-editor__no-preview">
                                             <FileText size={32} />
-                                            <span>
-                                                Загрузите PDF, JPG или PNG, чтобы увидеть шаблон
-                                            </span>
+                                            <span>Загрузите PDF, JPG или PNG, чтобы увидеть шаблон</span>
                                         </div>
                                     )}
                                 </div>
 
-                                {previewError && (
-                                    <p className="cert-editor__error">{previewError}</p>
-                                )}
+                                {previewError && <p className="cert-editor__error">{previewError}</p>}
                             </div>
 
                             <div className="cert-editor__settings">
@@ -794,10 +706,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
 
                                 <label>
                                     Тестовое ФИО
-                                    <input
-                                        value={testName}
-                                        onChange={(event) => setTestName(event.target.value)}
-                                    />
+                                    <input value={testName} onChange={(event) => setTestName(event.target.value)} />
                                 </label>
 
                                 <div className="cert-editor__two-cols">
@@ -812,17 +721,9 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                                 })
                                             }
                                         >
-                                            {!fonts.some(
-                                                (font) => font.family === field.fontName
-                                            ) && (
-                                                <option value={field.fontName}>
-                                                    {field.fontName} (старый шаблон)
-                                                </option>
-                                            )}
+                                            {!fonts.some((font) => font.family === field.fontName) && <option value={field.fontName}>{field.fontName} (старый шаблон)</option>}
 
-                                            {[...new Set(
-                                                fonts.map((font) => font.family)
-                                            )].map((family) => (
+                                            {[...new Set(fonts.map((font) => font.family))].map((family) => (
                                                 <option key={family} value={family}>
                                                     {family}
                                                 </option>
@@ -848,14 +749,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
 
                                 <label className="cert-editor__font-upload">
                                     Свой шрифт (TTF / OTF)
-                                    <input
-                                        type="file"
-                                        accept=".ttf,.otf,font/ttf,font/otf"
-                                        disabled={busy}
-                                        onChange={(event) =>
-                                            handleFontUpload(event.target.files?.[0])
-                                        }
-                                    />
+                                    <input type="file" accept=".ttf,.otf,font/ttf,font/otf" disabled={busy} onChange={(event) => handleFontUpload(event.target.files?.[0])} />
                                 </label>
 
                                 <div className="cert-editor__two-cols">
@@ -982,9 +876,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                 </label>
 
                                 <p className="cert-editor__hint">
-                                    В шаблон сохраняются только настройки и ссылки на файлы.
-                                    ФИО участника будет подставляться из его профиля
-                                    при будущей генерации PDF.
+                                    В шаблон сохраняются только настройки и ссылки на файлы. ФИО участника будет подставляться из его профиля при будущей генерации PDF.
                                 </p>
                             </div>
                         </div>

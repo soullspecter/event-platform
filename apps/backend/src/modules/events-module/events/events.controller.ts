@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 
 import { JwtAuthGuard } from '../../auth/jwt/jwt-auth.guard';
@@ -59,8 +59,8 @@ export class EventsController {
     }
 
     @Get()
-    findPublished() {
-        return this.eventsService.findPublished();
+    findPublished(@Query('period') period?: string) {
+        return this.eventsService.findPublished(period);
     }
 
     @Get(':id')

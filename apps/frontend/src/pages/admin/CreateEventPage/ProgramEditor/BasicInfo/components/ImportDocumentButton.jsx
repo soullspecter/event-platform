@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { apiRequest } from '../../../../../../shared/api/apiClient';
 import './ImportDocumentButton.scss';
 
 export default function ImportDocumentButton({ onImported }) {
@@ -16,22 +17,13 @@ export default function ImportDocumentButton({ onImported }) {
         formData.append('file', file);
 
         try {
-            const response = await fetch('http://localhost:8000/drafts/from-document', {
+            const data = await apiRequest('/document-import', {
                 method: 'POST',
                 body: formData,
             });
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.detail || 'Ошибка при создании черновика');
-            }
-
-            const data = await response.json();
-
             if (onImported) {
-                onImported(data.eventId);
-            } else {
-                window.location.reload();
+                onImported(data);
             }
         } catch (error) {
             console.error(error);

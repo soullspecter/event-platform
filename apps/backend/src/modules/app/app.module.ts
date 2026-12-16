@@ -12,6 +12,8 @@ import { RegistrationsModule } from '../registrations/registrations.module';
 import { ProgramSelectionsModule } from '../program-selections/program-selections.module';
 import { AttendanceModule } from '../attendance/attendance.module';
 
+import { DocumentImportModule } from '../document-import/document-import.module';
+
 @Module({
     imports: [
         ConfigModule.forRoot({
@@ -28,6 +30,7 @@ import { AttendanceModule } from '../attendance/attendance.module';
         RegistrationsModule,
         ProgramSelectionsModule,
         AttendanceModule,
+        DocumentImportModule,
     ],
 })
 export class AppModule {}

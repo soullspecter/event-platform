@@ -79,7 +79,7 @@ export const authApi = {
     createModeratorInvitation(eventId) {
         return apiRequest('/auth/moderator-invitations', {
             method: 'POST',
-            body: eventId == null ? {} : { eventId: Number(eventId) },
+            body: { eventId: Number(eventId) },
         });
     },
 
@@ -93,6 +93,12 @@ export const authApi = {
         return apiRequest(`/auth/moderator-invitations/${encodeURIComponent(invitationId)}/cancel`, {
             method: 'POST',
         });
+    },
+
+    async acceptModeratorInvitation(token) {
+        const result = await apiRequest(`/auth/moderator-invitations/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+        await this.getProfile();
+        return result;
     },
 
     async registerModeratorInvitation(invitationToken, form) {
@@ -112,7 +118,9 @@ export const authApi = {
     async getProfile() {
         const data = await apiRequest('/auth/profile');
         if (!data?.user) throw new Error('Backend не вернул данные пользователя.');
+        const previous = getUser();
         sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        if (JSON.stringify(previous) !== JSON.stringify(data.user)) notifySession();
         return data.user;
     },
 

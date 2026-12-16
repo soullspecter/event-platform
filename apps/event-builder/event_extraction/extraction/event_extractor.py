@@ -2,7 +2,7 @@
 import json
 
 from event_extraction.client.gigachat_client import ask_gigachat
-from event_extraction.services.location_loader import load_locations_csv
+from event_extraction.services.location_catalog import resolve_locations, normalize_catalog
 
 from event_extraction.prompts.meta import META_PROMPT
 from event_extraction.prompts.programs import PROGRAMS_LIST_PROMPT
@@ -25,7 +25,8 @@ def normalize_program_name(name: str) -> str:
     return ' '.join(name.split())
 
 
-def extract_event(markdown: str) -> dict:
+def extract_event(markdown: str, locations: list[dict]) -> dict:
+    locations = normalize_catalog(locations)
     print("1/4 Извлекаю метаданные...")
 
     meta = ask_gigachat(
@@ -63,10 +64,8 @@ def extract_event(markdown: str) -> dict:
         program["schedule"] = []
         programs_by_name[normalized_name] = program
 
-    csv_locations = load_locations_csv()
-
     locations_context = json.dumps(
-        csv_locations,
+        locations,
         ensure_ascii=False,
         indent=2,
     )
@@ -120,6 +119,11 @@ def extract_event(markdown: str) -> dict:
         common_markdown,
         COMMON_SCHEDULE_SCHEMA,
     )
+
+    new_locations = {}
+    for program in programs:
+        resolve_locations(program["schedule"], locations, new_locations)
+    resolve_locations(common_result.get("commonSchedule", []), locations, new_locations)
 
     return {
         **meta,

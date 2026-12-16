@@ -1,8 +1,2 @@
-import { IsInt, IsOptional, Min } from 'class-validator';
-
-export class CreateModeratorInvitationDto {
-    @IsOptional()
-    @IsInt()
-    @Min(1)
-    eventId?: number;
-}
+import { IsInt, Min } from 'class-validator';
+export class CreateModeratorInvitationDto { @IsInt() @Min(1) eventId!: number; }

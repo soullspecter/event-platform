@@ -1,13 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
-import { X, CalendarPlus, FileText, History, ClipboardList, Users } from 'lucide-react';
+import { X, CalendarPlus, FileText, ClipboardList, Users } from 'lucide-react';
 
 import './SideBar.scss';
 
-export default function SideBar({ isOpen, onClose, isAdmin, eventId, isRegistered }) {
+export default function SideBar({ isOpen, onClose, isAdmin, canMarkAttendance, eventId, isRegistered }) {
     const { pathname } = useLocation();
 
     const isDraftsActive = pathname.startsWith('/events/drafts');
-    const isHistoryActive = pathname.startsWith('/events/history');
 
     const isQuestionnairesActive = eventId && pathname === `/events/${eventId}/questionnaires`;
 
@@ -44,11 +43,12 @@ export default function SideBar({ isOpen, onClose, isAdmin, eventId, isRegistere
                         </>
                     )}
 
-                    <Link to="/events/history" className={`sidebar__action${isHistoryActive ? ' sidebar__action--active' : ''}`} onClick={onClose}>
-                        <History size={18} strokeWidth={2} />
-                        <span>История мероприятий</span>
-                    </Link>
-
+                    {canMarkAttendance && (
+                        <Link to="/attendance" className={`sidebar__action${pathname === '/attendance' ? ' sidebar__action--active' : ''}`} onClick={onClose}>
+                            <ClipboardList size={18} strokeWidth={2} />
+                            <span>Учёт явки</span>
+                        </Link>
+                    )}
                     {!isAdmin && eventId && isRegistered && (
                         <Link to={`/events/${eventId}/questionnaires`} className={`sidebar__action${isQuestionnairesActive ? ' sidebar__action--active' : ''}`} onClick={onClose}>
                             <ClipboardList size={18} strokeWidth={2} />

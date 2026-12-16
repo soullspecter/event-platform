@@ -4,7 +4,7 @@ import {
     Get,
     Param,
     ParseIntPipe,
-    Patch,
+    Delete,
     Post,
     Query,
     UseGuards,
@@ -14,14 +14,14 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { JwtAuthGuard } from '../auth/jwt/jwt-auth.guard';
 import { UsersService } from './users.service';
-import { CreateModeratorDto } from './dto/create-moderator.dto';
-import { UpdateUserRoleDto } from './dto/update-user-role.dto';
+import { AssignModeratorDto } from './dto/assign-moderator.dto';
+import { ModeratorAccessService } from './moderator-access.service';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin', 'employee')
 export class UsersController {
-    constructor(private readonly usersService: UsersService) {}
+    constructor(private readonly usersService: UsersService, private readonly moderatorAccess: ModeratorAccessService) {}
 
     @Get()
     findAll() {
@@ -34,22 +34,14 @@ export class UsersController {
         return this.usersService.search(query);
     }
 
-    // Создание отдельного аккаунта модератора с одноразово
-    // возвращаемым сгенерированным паролем.
-    @Post('moderators')
-    createModerator(@Body() dto: CreateModeratorDto) {
-        return this.usersService.createModerator(dto);
-    }
-
-    // Назначение существующего пользователя модератором
-    // или возврат его к обычной роли user.
-    @Patch(':id/role')
-    updateRole(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() dto: UpdateUserRoleDto,
-    ) {
-        return this.usersService.updateRole(id, dto.role);
-    }
+    @Get('moderators/available-events')
+    availableEvents() { return this.moderatorAccess.getAvailableEvents(); }
+    @Get(':id/moderator-events')
+    assignments(@Param('id', ParseIntPipe) id: number) { return this.moderatorAccess.getAssignments(id); }
+    @Post(':id/moderator-events')
+    assign(@Param('id', ParseIntPipe) id: number, @Body() dto: AssignModeratorDto) { return this.moderatorAccess.assign(id, dto.eventId); }
+    @Delete(':id/moderator-events/:eventId')
+    revoke(@Param('id', ParseIntPipe) id: number, @Param('eventId', ParseIntPipe) eventId: number) { return this.moderatorAccess.revoke(id, eventId); }
 
     @Get(':id')
     findById(@Param('id', ParseIntPipe) id: number) {

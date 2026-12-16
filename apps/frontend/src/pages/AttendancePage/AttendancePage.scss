@@ -1,0 +1,28 @@
+.attendance-page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 8px 0 40px;
+    color: var(--color-text);
+    h1 { font-family: var(--font-family-heading); font-size: clamp(26px, 3vw, 36px); margin: 0 0 12px; }
+    p { color: var(--color-text-secondary); }
+    label { display: grid; gap: 8px; margin: 20px 0 12px; }
+    input, select, button { font: inherit; color: inherit; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 10px 14px; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    &__event-search { width: 100%; box-sizing: border-box; margin: 12px 0 16px; }
+    &__events { display: grid; gap: 10px; }
+    &__event { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); color: inherit; text-decoration: none; }
+    &__event:hover { border-color: var(--color-text-secondary); }
+    &__event div { display: grid; gap: 6px; }
+    &__event div span { color: var(--color-text-secondary); }
+    &__back { display: inline-block; margin-bottom: 16px; color: inherit; }
+    &__filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 15%); gap: 10px; margin: 20px 0 16px; }
+    &__filters input, &__filters select { width: 100%; min-width: 0; box-sizing: border-box; }
+    &__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    @media (max-width: 480px) { &__filters { grid-template-columns: 1fr; } }
+    &__table { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 14px; text-align: left; border-bottom: 1px solid var(--color-border); }
+    &__table > p { padding: 14px; }
+    &__error { color: #b91c1c; }
+}

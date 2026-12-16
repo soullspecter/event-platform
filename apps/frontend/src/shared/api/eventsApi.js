@@ -22,6 +22,8 @@ export const eventsApi = {
     publishEvent(eventId) { return post(`/events/${eventId}/publish`); },
     getForManagement(eventId) { return request(`/events/${eventId}/manage`); },
     getMyEvents() { return request('/events/mine'); },
+    getUpcoming(options = {}) { return request('/events?period=upcoming', options); },
+    getHistory() { return request('/events?period=history'); },
     getPublished() { return request('/events'); },
     getPublishedById(eventId) { return request(`/events/${eventId}`); },
     deleteEvent(eventId) { return remove(`/events/${eventId}`); },

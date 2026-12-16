@@ -1,5 +1,6 @@
 
 import argparse
+from event_extraction.services.location_catalog import read_catalog
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -32,7 +33,10 @@ def main():
         help="Создать черновики через Events API (без публикации)",
     )
 
+    parser.add_argument("--locations-json", type=Path)
     args = parser.parse_args()
+    if (args.gigachat or args.send_to_api) and args.locations_json is None:
+        parser.error("--locations-json is required for extraction")
 
     print("🚀 Запуск event-builder...\n")
 
@@ -40,7 +44,7 @@ def main():
 
     if args.gigachat or args.send_to_api:
         print("\n=== ШАГ 4: Извлечение программы через GigaChat ===")
-        extract_markdown_files(markdown_dir)
+        extract_markdown_files(markdown_dir, read_catalog(args.locations_json))
 
     print("\n✓ Готово. Публикация мероприятий не выполняется.")
 

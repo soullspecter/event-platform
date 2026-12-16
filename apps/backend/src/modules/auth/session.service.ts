@@ -45,13 +45,11 @@ export class SessionService {
         if (typeof token !== 'string' || token.length > 256) return null;
         const parts = token.split('.');
         if (parts.length !== 2 || !parts[1]) return null;
-        // Session IDs are generated with randomUUID(); reject arbitrary Redis key input.
         const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         return uuidPattern.test(parts[0]) ? parts[0] : null;
     }
 
     private hashesMatch(left: string, right: string): boolean {
-        // SHA-256 hashes are fixed-length hex strings; compare bytes in constant time.
         if (!/^[0-9a-f]{64}$/i.test(left) || !/^[0-9a-f]{64}$/i.test(right)) return false;
         return timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
     }

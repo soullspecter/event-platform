@@ -24,6 +24,7 @@ export function getEventId(data) {
 
 export function normalizeEvent(data) {
     const source = data?.event ?? data?.data?.event ?? data?.data ?? data ?? {};
+
     return {
         title: source.title ?? '',
         description: source.description ?? '',
@@ -38,7 +39,14 @@ function normalizeLocation(item) {
 
     return {
         locationPlaceId,
-        manualLocation: null,
+        manualLocation: locationPlaceId
+            ? null
+            : (() => {
+                  const raw = item?.manualLocation ?? item?.location;
+                  if (!raw || typeof raw !== 'object') return null;
+                  const manual = { name: toTrimmedOrNull(raw.name), address: toTrimmedOrNull(raw.address), place: toTrimmedOrNull(raw.place) };
+                  return Object.values(manual).some(Boolean) ? manual : null;
+              })(),
     };
 }
 
@@ -99,6 +107,7 @@ export function normalizeCommonSchedule(rawCommon) {
         clientId: createClientId('common'),
         commonItemId: item.commonItemId ?? null,
         name: item.name ?? '',
+        names: Array.isArray(item.names) ? item.names.map((n) => (typeof n === 'string' ? n : (n?.name ?? ''))).filter(Boolean) : item.name ? [item.name] : [''],
         itemDate: dateOnly(item.itemDate),
         startTime: timeOnly(item.startTime),
         endTime: timeOnly(item.endTime),

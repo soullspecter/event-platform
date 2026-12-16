@@ -15,24 +15,8 @@ export const usersApi = {
         });
     },
 
-    // Эти операции сохраняют существующий интерфейс управления модераторами.
-    updateRole(userId, role) {
-        return apiRequest(`/users/${encodeURIComponent(userId)}/role`, {
-            method: 'PATCH',
-            body: { role },
-        });
-    },
-
-    createModerator(form) {
-        return apiRequest('/users/moderators', {
-            method: 'POST',
-            body: {
-                email: String(form.email || '').trim(),
-                firstName: String(form.firstName || '').trim(),
-                lastName: String(form.lastName || '').trim(),
-                middleName: String(form.middleName || '').trim() || undefined,
-                birthDate: form.birthDate,
-            },
-        });
-    },
+    getAvailableEvents() { return apiRequest('/users/moderators/available-events'); },
+    getModeratorEvents(id) { return apiRequest(`/users/${id}/moderator-events`); },
+    assignModerator(id, eventId) { return apiRequest(`/users/${id}/moderator-events`, { method: 'POST', body: { eventId: Number(eventId) } }); },
+    revokeModerator(id, eventId) { return apiRequest(`/users/${id}/moderator-events/${eventId}`, { method: 'DELETE' }); },
 };

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import { DatabaseService, DrizzleExecutor } from '../../../config/database.service';
 
@@ -12,6 +12,7 @@ import { ScheduleService } from '../schedule/schedule.service';
 import { QuestionnairesService } from '../../questionnaires/questionnaires.service';
 import { CertificatesService } from '../../certificates/certificates.service';
 
+import { scheduledEventEnd } from '../../../common/utils/moderator-access.util';
 import { SaveEventDto } from './dto/save-event.dto';
 
 type EventRecord = typeof events.$inferSelect;
@@ -38,6 +39,7 @@ export class EventsService {
                     description: dto.description ?? null,
                     startDate: dto.startDate ?? null,
                     endDate: dto.endDate ?? null,
+                    endsAt: null,
                     status: 'draft',
                 })
                 .returning();
@@ -80,6 +82,7 @@ export class EventsService {
                 values.endDate = dto.endDate ?? null;
             }
 
+
             if (Object.keys(values).length > 0) {
                 await tx.update(events).set(values).where(eq(events.eventId, eventId));
             }
@@ -109,7 +112,7 @@ export class EventsService {
         });
     }
 
-    async findPublished() {
+    async findPublished(period?: string) {
         const rows = await this.database.db
             .select({
                 eventId: events.eventId,
@@ -118,7 +121,19 @@ export class EventsService {
             .where(eq(events.status, 'published'))
             .orderBy(asc(events.startDate));
 
-        return this.mapDetails(rows.map((row) => row.eventId));
+        const details = await this.mapDetails(rows.map((row) => row.eventId));
+        if (period !== 'upcoming' && period !== 'history') return details;
+
+        const now = Date.now();
+        return details.filter((event) => {
+            const end = event.endsAt
+                ? new Date(event.endsAt).getTime()
+                : event.endDate || event.startDate
+                    ? new Date(`${event.endDate || event.startDate}T23:59:59.999+05:00`).getTime()
+                    : null;
+            const completed = end !== null && end < now;
+            return period === 'history' ? completed : !completed;
+        });
     }
 
     /**
@@ -235,12 +250,19 @@ export class EventsService {
             description: event.description,
             startDate: event.startDate,
             endDate: event.endDate,
+            endsAt: await this.findScheduledEnd(executor, eventId),
             status: event.status,
             programs: schedule.programs,
             commonScheduleByDate: schedule.commonScheduleByDate,
             questionnaires,
             certificateTemplates,
         };
+    }
+
+    private async findScheduledEnd(executor: DrizzleExecutor, eventId: number) {
+        const [row] = await executor.select({ endsAt: sql<Date | null>`${scheduledEventEnd()}`.mapWith({ mapFromDriverValue: (value: unknown) => value == null ? null : new Date(String(value)) }) })
+            .from(events).where(eq(events.eventId, eventId)).limit(1);
+        return row?.endsAt ?? null;
     }
 
     private async findEvent(executor: DrizzleExecutor, eventId: number): Promise<EventRecord> {
@@ -277,6 +299,7 @@ export class EventsService {
         }
 
         this.validateEventDates(event.startDate, event.endDate);
+
 
         const eventPrograms = await executor.select().from(programs).where(eq(programs.eventId, event.eventId)).orderBy(asc(programs.programId));
 
