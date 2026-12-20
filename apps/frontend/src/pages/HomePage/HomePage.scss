@@ -23,9 +23,10 @@
     margin-left: -50vw;
     margin-right: 0;
 
-    height: calc(100svh - 72px);
+    height: 100svh;
+    min-height: 620px;
 
-    padding: 45px 40px 0;
+    padding: 33px 40px var(--bottom-bar-clearance, 0px);
 
     box-sizing: border-box;
     overflow: hidden;
@@ -33,21 +34,18 @@
 
     color: #fff;
 
-    // Фотография на заднем плане
     background: url('/tyumen-hero.jpg') center 55% / cover no-repeat;
 
-    // Градиент и текстура поверх фотографии
     &::before {
         position: absolute;
         inset: 0;
         z-index: 0;
 
         background:
-            repeating-linear-gradient(135deg, transparent 0px, transparent 38px, rgb(255 250 240 / 5%) 39px, transparent 30px),
-            // Дополнительные полоски
-            repeating-linear-gradient(135deg, transparent 0px, transparent 78px, rgb(255 250 240 / 9%) 79px, transparent 80px),
-            linear-gradient(180deg, rgb(45 41 59 / 50%) 0%, rgb(45 41 59 / 8%) 40%, rgb(45 41 59 / 28%) 100%),
-            linear-gradient(90deg, rgb(5 26 49 / 58%) 0%, rgb(5 26 49 / 35%) 55%, rgb(5 26 49 / 20%) 100%);
+            repeating-linear-gradient(135deg, transparent 0px, transparent 38px, rgb(255 255 255 / 5%) 39px, transparent 40px),
+            repeating-linear-gradient(135deg, transparent 0px, transparent 78px, rgb(255 255 255 / 9%) 79px, transparent 80px),
+            linear-gradient(180deg, rgb(30 41 59 / 50%) 0%, rgb(30 41 59 / 8%) 40%, rgb(30 41 59 / 28%) 100%),
+            linear-gradient(90deg, rgb(15 23 42 / 78%) 0%, rgb(30 27 75 / 48%) 55%, rgb(30 41 59 / 24%) 100%);
 
         content: '';
         pointer-events: none;
@@ -65,7 +63,7 @@
             width: 380px;
             height: 380px;
 
-            background: radial-gradient(circle, rgb(114 155 174 / 24%), transparent 70%);
+            background: radial-gradient(circle, rgb(129 140 248 / 24%), transparent 70%);
         }
 
         &--pink {
@@ -74,7 +72,7 @@
             width: 440px;
             height: 440px;
 
-            background: radial-gradient(circle, rgb(228 143 80 / 22%), transparent 70%);
+            background: radial-gradient(circle, rgb(34 211 238 / 22%), transparent 70%);
         }
     }
 
@@ -85,10 +83,6 @@
         z-index: 2;
     }
 
-    &__topline {
-        padding-top: 6px;
-    }
-
     &__brand-note {
         display: inline-flex;
         align-items: center;
@@ -96,7 +90,7 @@
         border-left: 3px solid var(--color-primary);
         color: var(--color-lavender);
         font-size: 12px;
-        font-weight: 800;
+        font-weight: 700;
         letter-spacing: 2px;
     }
 
@@ -123,7 +117,7 @@
         text-shadow: 0 3px 20px rgb(0 0 0 / 20%);
 
         span {
-            color: #e2c7a1;
+            color: var(--color-lavender);
             text-shadow: 0 2px 12px rgb(0 0 0 / 20%);
         }
     }
@@ -170,7 +164,7 @@
         border: 1px solid rgb(255 255 255 / 25%);
         border-radius: var(--radius-md);
 
-        background: rgb(5 26 49 / 35%);
+        background: rgb(15 23 42 / 35%);
         color: #fff;
 
         font-size: 11px;
@@ -220,7 +214,7 @@
 
 .event-calendar {
     padding-top: clamp(56px, 7vw, 96px);
-    scroll-margin-top: 100px;
+    scroll-margin-top: max(20px, var(--topbar-clearance, 0px));
 
     &__heading {
         margin-bottom: 30px;
@@ -260,7 +254,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
 
-    background: radial-gradient(circle at 100% 0%, rgb(228 143 80 / 9%), transparent 40%), var(--color-surface);
+    background: radial-gradient(circle at 100% 0%, rgb(79 70 229 / 9%), transparent 40%), var(--color-surface);
 
     box-shadow: var(--shadow-card);
 
@@ -290,7 +284,7 @@
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(228 143 80 / 40%);
+            outline: 3px solid var(--color-primary);
             outline-offset: 3px;
         }
     }
@@ -332,8 +326,10 @@
 
         &--active {
             border: 0;
-            background: var(--gradient-celebration);
-            box-shadow: 0 2px 8px rgb(96 133 158 / 30%);
+
+            background: linear-gradient(135deg, var(--color-primary-hover), var(--color-primary));
+
+            box-shadow: 0 2px 8px rgb(79 70 229 / 30%);
         }
     }
 }
@@ -370,7 +366,7 @@
         border: 1px solid var(--color-border);
         border-radius: 50%;
 
-        background: linear-gradient(145deg, var(--color-surface), var(--color-sky-soft));
+        background: linear-gradient(145deg, var(--color-surface), var(--color-accent-soft));
 
         color: var(--color-text);
 
@@ -402,14 +398,16 @@
     &--has-events {
         .date-chip__circle {
             border-color: transparent;
-            background: var(--gradient-celebration);
-            box-shadow: 0 8px 18px rgb(96 133 158 / 22%);
+
+            background: linear-gradient(135deg, var(--color-primary-hover), var(--color-primary));
+
+            box-shadow: 0 8px 18px rgb(79 70 229 / 22%);
             color: #fff;
         }
 
         .date-chip__weekday,
         .date-chip__month {
-            color: var(--color-accent);
+            color: var(--color-primary);
             font-weight: 800;
         }
     }
@@ -418,7 +416,7 @@
         .date-chip__circle {
             outline: 3px solid var(--color-brand);
             outline-offset: 3px;
-            box-shadow: 0 10px 24px rgb(45 41 59 / 18%);
+            box-shadow: 0 10px 24px rgb(30 41 59 / 18%);
             transform: translateY(-3px) scale(1.04);
         }
 
@@ -513,7 +511,7 @@
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-lg);
 
-    background: radial-gradient(ellipse at 50% 0%, rgb(114 155 174 / 18%), transparent 55%), var(--color-surface);
+    background: radial-gradient(ellipse at 50% 0%, rgb(129 140 248 / 18%), transparent 55%), var(--color-surface);
 
     text-align: center;
 
@@ -566,7 +564,7 @@
         }
 
         &:focus-visible {
-            outline: 3px solid rgb(228 143 80 / 40%);
+            outline: 3px solid var(--color-primary);
             outline-offset: 4px;
         }
     }
@@ -613,11 +611,10 @@
 
 @media (max-width: 700px) {
     .home-hero {
-        height: calc(100svh - 58px);
-        min-height: 520px;
-        max-height: calc(100svh - 58px);
+        height: auto;
+        min-height: max(620px, 100svh);
 
-        padding: 35px 21px 0;
+        padding: 35px 21px var(--bottom-bar-clearance, 116px);
 
         &__brand-note {
             font-size: 8px;
@@ -657,7 +654,6 @@
         }
 
         &__bottomline {
-            min-height: 52px;
             gap: 8px;
             font-size: 8px;
             letter-spacing: 0.1em;

@@ -1,12 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Onest:wght@400;500;600;700;800&display=swap');
 
 * {
     box-sizing: border-box;
 }
+
 html,
 body {
     overflow-x: clip;
 }
+
 html {
     min-width: 320px;
     min-height: 100%;
@@ -17,11 +19,19 @@ body {
     min-width: 320px;
     min-height: 100vh;
     margin: 0;
+
     font-family: var(--font-family-body);
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-regular);
+
     color: var(--color-text);
-    background: radial-gradient(circle at 8% 0%, rgb(226 199 161 / 18%), transparent 38%), var(--gradient-page);
+
+    background: radial-gradient(circle at 8% 0%, rgb(129 140 248 / 14%), transparent 38%), var(--gradient-page);
+
     background-attachment: fixed;
+
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 button,
@@ -63,11 +73,13 @@ svg {
 h1,
 h2,
 h3,
-h4 {
+h4,
+h5,
+h6 {
     font-family: var(--font-family-heading);
 }
 
 ::selection {
-    color: var(--color-background);
+    color: #ffffff;
     background: var(--color-primary);
 }

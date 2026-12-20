@@ -291,13 +291,6 @@ export default function Layout() {
 
     return (
         <main className="event-editor">
-            {/* Заголовок */}
-            <div className="event-editor__top">
-                <div className="event-editor__heading">
-                    <h1>{currentEventId ? 'Редактирование мероприятия' : 'Создание мероприятия'}</h1>
-                </div>
-            </div>
-
             {/* Ошибка */}
             {error && <div className="event-editor__alert event-editor__alert--error">{error}</div>}
 

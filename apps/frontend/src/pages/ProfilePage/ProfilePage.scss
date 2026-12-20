@@ -1,8 +1,4 @@
 .profile-page {
-    min-height: calc(100vh - 80px);
-    padding: 32px 24px 64px;
-    background: var(--gradient-page);
-
     &__container {
         width: 100%;
         max-width: 920px;
@@ -80,7 +76,6 @@
     }
 }
 
-// Profile hero
 .profile-hero {
     position: relative;
     display: flex;
@@ -95,25 +90,6 @@
 
     box-shadow: var(--shadow-float);
     color: var(--color-background);
-
-    &::before {
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(ellipse at 0% 100%, rgb(109 105 65 / 25%), transparent 45%);
-        content: '';
-        pointer-events: none;
-    }
-
-    &::after {
-        position: absolute;
-        top: 0;
-        right: 0;
-        left: 0;
-        height: 4px;
-        background: var(--gradient-line-light);
-        content: '';
-        pointer-events: none;
-    }
 
     &__avatar {
         position: relative;

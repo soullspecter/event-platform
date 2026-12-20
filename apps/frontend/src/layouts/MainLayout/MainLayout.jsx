@@ -1,25 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet, useMatch } from 'react-router-dom';
+import { Outlet, useLocation, useMatch } from 'react-router-dom';
 
 import AuthPanel from '../../shared/components/auth/AuthPanel/AuthPanel.jsx';
 import { authApi } from '../../shared/api/auth.api.js';
-import Header from '../components/Header/Header.jsx';
-import SideBar from '../components/SideBar/SideBar.jsx';
+import BottomBar from '../components/BottomBar/BottomBar.jsx';
 import './MainLayout.scss';
 
 export default function MainLayout() {
     const [isAuthOpen, setIsAuthOpen] = useState(false);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [user, setUser] = useState(() => authApi.getUser());
     const [sessionReady, setSessionReady] = useState(false);
 
     const [registration, setRegistration] = useState({ eventId: null, registered: null });
 
+    const { pathname } = useLocation();
     const eventMatch = useMatch('/events/:id');
     const eventId = eventMatch?.params.id ?? null;
     const roles = Array.isArray(user?.roles) ? user.roles : [];
     const canManage = roles.includes('admin') || roles.includes('employee');
     const registered = registration.eventId === eventId ? registration.registered : null;
+    const canMarkAttendance = canManage || roles.includes('moderator');
+    const canOpenQuestionnaires = !canManage && Boolean(eventId) && registered === true;
 
     useEffect(() => {
         let active = true;
@@ -53,26 +54,19 @@ export default function MainLayout() {
         setRegistration({ eventId, registered: value });
     }, [eventId]);
 
-    const closeSidebar = () => setIsSidebarOpen(false);
-
     return (
         <div className="app-layout" data-session-ready={sessionReady}>
-            <Header
+            <BottomBar
+                key={pathname}
                 user={user}
                 onOpenAuth={() => setIsAuthOpen(true)}
-                onToggleSidebar={() => setIsSidebarOpen((previous) => !previous)}
+                canManage={canManage}
+                canMarkAttendance={canMarkAttendance}
+                questionnaireEventId={canOpenQuestionnaires ? eventId : null}
             />
-            <main className="app-layout__main">
+            <main className={`app-layout__main${pathname === '/' ? ' app-layout__main--home' : ''}`}>
                 <Outlet context={{ user, registered, setRegistered: handleRegistrationChange }} />
             </main>
-            <SideBar
-                isOpen={isSidebarOpen}
-                onClose={closeSidebar}
-                isAdmin={canManage}
-                canMarkAttendance={canManage || roles.includes('moderator')}
-                eventId={eventId}
-                isRegistered={registered === true}
-            />
             <AuthPanel
                 isOpen={isAuthOpen}
                 onClose={() => setIsAuthOpen(false)}

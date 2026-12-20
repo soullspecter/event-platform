@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, CheckCircle2, CircleUserRound, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react';
+import { CalendarDays, CircleUserRound, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../../shared/api/auth.api.js';
 import './ProfilePage.scss';
@@ -37,9 +37,7 @@ export default function ProfilePage() {
 
         async function loadProfile() {
             try {
-                const restoredUser = authApi.getToken()
-                    ? await authApi.getProfile()
-                    : await authApi.restoreSession();
+                const restoredUser = authApi.getToken() ? await authApi.getProfile() : await authApi.restoreSession();
 
                 if (!restoredUser) {
                     navigate('/', { replace: true });
@@ -113,19 +111,8 @@ export default function ProfilePage() {
                     <div className="profile-hero__avatar">{getInitials(user)}</div>
 
                     <div className="profile-hero__info">
-                        <span className="profile-hero__eyebrow">ТВОЁ ПРОСТРАНСТВО</span>
-
                         <h1>{fullName || 'Мой профиль'}</h1>
                         <p>{user.email}</p>
-
-                        <span className="profile-hero__status">
-                            <CheckCircle2 size={15} />
-                            Аккаунт активен
-                        </span>
-                    </div>
-
-                    <div className="profile-hero__sparkle">
-                        <ShieldCheck size={30} />
                     </div>
                 </header>
 
