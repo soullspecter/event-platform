@@ -92,8 +92,8 @@
             }
 
             &:focus-visible {
-                outline: 3px solid var(--color-primary-soft);
-                outline-offset: 3px;
+                outline: 1px solid var(--color-primary);
+                outline-offset: 1px;
             }
         }
     }
@@ -112,32 +112,29 @@
 
 // Форма анкеты
 .questionnaire-form {
-    > button {
-        display: inline-flex;
+    .questionnaire-header {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        margin-bottom: 24px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+        margin-bottom: 16px;
+
+        h1 { margin: 0; }
+    }
+
+    .questionnaire-back {
         padding: 10px 16px;
-        color: var(--color-primary);
-        background: var(--color-primary-soft);
-        border: 1px solid transparent;
+        color: #fff;
+        background: var(--color-primary);
+        border: 1px solid var(--color-primary);
         border-radius: var(--radius-md);
         font: inherit;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition:
-            background var(--transition-normal),
-            color var(--transition-normal);
-
-        &:hover {
-            color: white;
-            background: var(--color-primary);
-        }
-    }
-
-    > h1 {
-        margin-bottom: 12px;
+        box-shadow: none;
+        flex-shrink: 0;
     }
 
     > p {
@@ -174,10 +171,11 @@
         }
     }
 
+    input[type="text"],
     textarea {
+        box-sizing: border-box;
         display: block;
         width: 100%;
-        min-height: 120px;
         margin-top: 14px;
         padding: 14px 16px;
         color: var(--color-text);
@@ -187,7 +185,6 @@
         font: inherit;
         font-size: 15px;
         line-height: 1.5;
-        resize: vertical;
         outline: none;
         transition:
             border-color var(--transition-normal),
@@ -199,30 +196,33 @@
 
         &:focus {
             border-color: var(--color-primary);
-            box-shadow: 0 0 0 3px var(--color-primary-soft);
+            box-shadow: none;
+            outline: none;
         }
+    }
+
+    textarea {
+        min-height: 120px;
+        resize: vertical;
     }
 
     label {
         display: flex;
         align-items: flex-start;
         gap: 12px;
-        margin-top: 14px;
+        margin-top: 10px;
         padding: 12px 14px;
         color: var(--color-text);
-        background: var(--color-background);
-        border: 1px solid var(--color-border);
+        background: var(--color-accent-soft);
+        border: 0;
         border-radius: var(--radius-md);
         font-size: 15px;
         line-height: 1.5;
         cursor: pointer;
-        transition:
-            border-color var(--transition-normal),
-            background var(--transition-normal);
 
-        &:hover {
+        &:has(input:checked) {
             background: var(--color-primary-soft);
-            border-color: var(--color-primary);
+            color: var(--color-primary);
         }
 
         input {
@@ -232,6 +232,7 @@
             margin: 2px 0 0;
             accent-color: var(--color-primary);
             cursor: pointer;
+            box-shadow: none;
         }
     }
 
@@ -347,4 +348,13 @@
         transition: none !important;
         animation: none !important;
     }
+}
+
+// Thin keyboard focus without external glow.
+.questionnaire-form button:focus-visible,
+.questionnaire-form input[type="radio"]:focus-visible,
+.questionnaire-form input[type="checkbox"]:focus-visible {
+    outline: 1px solid var(--color-primary);
+    outline-offset: 1px;
+    box-shadow: none;
 }

@@ -4,15 +4,15 @@ import json
 from event_extraction.client.gigachat_client import ask_gigachat
 from event_extraction.services.location_catalog import resolve_locations, normalize_catalog
 
-from event_extraction.prompts.meta import META_PROMPT
-from event_extraction.prompts.programs import PROGRAMS_LIST_PROMPT
-from event_extraction.prompts.program_schedule import PROGRAM_SCHEDULE_PROMPT
-from event_extraction.prompts.common_schedule import COMMON_SCHEDULE_PROMPT
+from event_extraction.prompts.single_table.meta import META_PROMPT
+from event_extraction.prompts.single_table.programs import PROGRAMS_LIST_PROMPT
+from event_extraction.prompts.single_table.program_schedule import PROGRAM_SCHEDULE_PROMPT
+from event_extraction.prompts.single_table.common_schedule import COMMON_SCHEDULE_PROMPT
 
-from event_extraction.schemas.meta import META_SCHEMA
-from event_extraction.schemas.programs import PROGRAMS_LIST_SCHEMA
-from event_extraction.schemas.program_schedule import SCHEDULE_SCHEMA
-from event_extraction.schemas.common_schedule import COMMON_SCHEDULE_SCHEMA
+from event_extraction.schemas.single.meta import META_SCHEMA
+from event_extraction.schemas.single.programs import PROGRAMS_LIST_SCHEMA
+from event_extraction.schemas.single.program_schedule import SCHEDULE_SCHEMA
+from event_extraction.schemas.single.common_schedule import COMMON_SCHEDULE_SCHEMA
 
 
 def normalize_program_name(name: str) -> str:
@@ -25,12 +25,25 @@ def normalize_program_name(name: str) -> str:
     return ' '.join(name.split())
 
 
-def extract_event(markdown: str, locations: list[dict]) -> dict:
+def extract_event(
+    markdown: str,
+    locations: list[dict],
+    *,
+    prompts: tuple[str, str, str, str] | None = None,
+) -> dict:
+    meta_prompt, programs_prompt, schedule_prompt, common_prompt = (
+        prompts if prompts is not None else (
+            META_PROMPT,
+            PROGRAMS_LIST_PROMPT,
+            PROGRAM_SCHEDULE_PROMPT,
+            COMMON_SCHEDULE_PROMPT,
+        )
+    )
     locations = normalize_catalog(locations)
     print("1/4 Извлекаю метаданные...")
 
     meta = ask_gigachat(
-        META_PROMPT,
+        meta_prompt,
         markdown,
         META_SCHEMA,
     )
@@ -38,7 +51,7 @@ def extract_event(markdown: str, locations: list[dict]) -> dict:
     print("2/4 Извлекаю программы...")
 
     programs_result = ask_gigachat(
-        PROGRAMS_LIST_PROMPT,
+        programs_prompt,
         markdown,
         PROGRAMS_LIST_SCHEMA,
     )
@@ -84,7 +97,7 @@ def extract_event(markdown: str, locations: list[dict]) -> dict:
     )
 
     schedule_result = ask_gigachat(
-        PROGRAM_SCHEDULE_PROMPT,
+        schedule_prompt,
         schedule_markdown,
         SCHEDULE_SCHEMA,
     )
@@ -114,8 +127,14 @@ def extract_event(markdown: str, locations: list[dict]) -> dict:
         f"Исходный документ:\n{markdown}"
     )
 
+    if prompts is not None:
+        common_markdown += (
+            "\n\nУже извлечённые программы и их расписание:\n"
+            + json.dumps(programs, ensure_ascii=False)
+        )
+
     common_result = ask_gigachat(
-        COMMON_SCHEDULE_PROMPT,
+        common_prompt,
         common_markdown,
         COMMON_SCHEDULE_SCHEMA,
     )

@@ -204,7 +204,7 @@
 
         &:focus-within {
             border-color: var(--color-primary);
-            box-shadow: 0 0 0 3px var(--color-primary-soft);
+            box-shadow: none;
         }
     }
 
@@ -224,7 +224,7 @@
         padding: 13px 15px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
-        background: #fffdf8;
+        background: var(--color-surface);
     }
 
     &__avatar {
@@ -273,8 +273,8 @@
         font-weight: 700;
 
         &--moderator {
-            background: #e8eadc;
-            color: #62683d;
+            background: var(--color-primary-soft);
+            color: var(--color-primary);
         }
     }
 
@@ -337,7 +337,7 @@
             &:focus {
                 border-color: var(--color-primary);
                 outline: 0;
-                box-shadow: 0 0 0 3px var(--color-primary-soft);
+                box-shadow: none;
             }
         }
     }
@@ -369,8 +369,8 @@
         line-height: 1.5;
 
         &--error {
-            border: 1px solid rgb(102 56 42 / 20%);
-            background: #f7e9df;
+            border: 1px solid rgb(220 38 38 / 20%);
+            background: var(--color-danger-soft);
             color: var(--color-danger);
         }
     }
@@ -382,9 +382,9 @@
         gap: 18px;
         margin-top: 20px;
         padding: 16px;
-        border: 1px solid #d8ddc4;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
-        background: #f1f1e5;
+        background: var(--color-accent-soft);
 
         strong {
             font-size: 14px;
@@ -404,9 +404,9 @@
 
         code {
             padding: 9px 12px;
-            border: 1px dashed #a9ad88;
+            border: 1px dashed var(--color-primary);
             border-radius: 8px;
-            background: #fffdf5;
+            background: var(--color-surface);
             font-size: 16px;
             font-weight: 800;
             letter-spacing: 0.08em;
@@ -417,10 +417,10 @@
             align-items: center;
             gap: 6px;
             padding: 9px 11px;
-            border: 1px solid #a9ad88;
+            border: 1px solid var(--color-primary);
             border-radius: 8px;
-            background: #fffdf5;
-            color: #62683d;
+            background: var(--color-surface);
+            color: var(--color-primary);
             font-size: 12px;
             font-weight: 700;
         }
@@ -482,3 +482,25 @@
 .moderator-assignment-card { border: 1px solid var(--color-border); border-radius: 12px; padding: 8px; }
 .moderator-assignment { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-top: 1px solid var(--color-border); flex-wrap: wrap; }
 .moderator-assignment > div { display: grid; gap: 5px; }
+
+/* Scoped focus styles: no offset rings or secondary shadows. */
+.moderators-page,
+.moderator-picker {
+    input:focus, textarea:focus, select:focus {
+        outline: none;
+        box-shadow: none;
+        border-color: var(--color-primary);
+    }
+
+    button:focus-visible, a:focus-visible {
+        outline: 1px solid var(--color-primary);
+        outline-offset: -2px;
+        box-shadow: none;
+    }
+
+    .moderators-page__search-field input:focus {
+        border: 0;
+        outline: none;
+        box-shadow: none;
+    }
+}

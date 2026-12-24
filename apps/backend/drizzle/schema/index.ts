@@ -72,8 +72,6 @@ export const certificateTemplates = pgTable(
     {
         templateId: integer('template_id').generatedAlwaysAsIdentity().notNull().primaryKey(),
         eventId: integer('event_id').notNull(),
-        kind: varchar('kind', { length: 30 }).default('participant').notNull(),
-        name: varchar('name', { length: 255 }).notNull(),
         pdfFilePath: text('pdf_file_path').notNull(),
         pageWidth: numeric('page_width', { precision: 10, scale: 2 }).default('210').notNull(),
         pageHeight: numeric('page_height', { precision: 10, scale: 2 }).default('297').notNull(),
@@ -83,7 +81,6 @@ export const certificateTemplates = pgTable(
     (table) => [
         unique('uq_certificate_templates_event_template').on(table.eventId, table.templateId),
         index('idx_certificate_templates_event').on(table.eventId),
-        index('idx_certificate_templates_kind').on(table.kind),
     ],
 );
 

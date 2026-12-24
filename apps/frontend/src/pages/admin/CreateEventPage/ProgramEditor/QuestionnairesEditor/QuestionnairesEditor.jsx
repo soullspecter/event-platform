@@ -5,7 +5,6 @@ import { createClientId } from '../../Utils/eventForm.utils';
 
 import '../QuestionnairesEditor/QuestionnairesEditor.scss';
 
-// Временная зона анкет — Екатеринбург (UTC+5).
 const QUESTIONNAIRE_TIME_ZONE = 'Asia/Yekaterinburg';
 const YEKATERINBURG_OFFSET = '+05:00';
 
@@ -364,7 +363,7 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
                                 <label className="field">
                                     <span>
                                         <CalendarDays size={15} />
-                                        Доступна с (Екатеринбург)
+                                        Доступна с:
                                     </span>
 
                                     <input
@@ -381,7 +380,7 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
                                 <label className="field">
                                     <span>
                                         <CalendarDays size={15} />
-                                        Доступна до (Екатеринбург)
+                                        Доступна до:
                                     </span>
 
                                     <input
@@ -426,9 +425,9 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
                                             <span>Поле ввода формулировки вопроса</span>
 
                                             <select value={question.questionTextType || 'short_text'} onChange={(event) => changeQuestionTextType(question.clientId, event.target.value)}>
-                                                <option value="short_text">Короткий текст (input)</option>
+                                                <option value="short_text">Короткий текст</option>
 
-                                                <option value="text">Развёрнутый текст (textarea)</option>
+                                                <option value="text">Развёрнутый текст</option>
                                             </select>
                                         </label>
                                     </div>
@@ -470,9 +469,9 @@ export default function QuestionnairesAdminPage({ questionnaires = [], onQuestio
                                             <span>Тип ответа участника</span>
 
                                             <select value={question.type} onChange={(event) => changeQuestionType(question.clientId, event.target.value)}>
-                                                <option value="short_text">Короткий текст (input)</option>
+                                                <option value="short_text">Короткий текст </option>
 
-                                                <option value="text">Развёрнутый текст (textarea)</option>
+                                                <option value="text">Развёрнутый текст</option>
 
                                                 <option value="single_choice">Один вариант ответа</option>
 

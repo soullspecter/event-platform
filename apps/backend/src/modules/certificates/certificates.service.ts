@@ -46,8 +46,6 @@ export class CertificatesService {
         for (const item of items) {
             const templateValues = {
                 eventId,
-                name: item.name.trim(),
-                kind: 'participant',
                 pdfFilePath: item.pdfFilePath,
                 pageWidth: String(item.pageWidth),
                 pageHeight: String(item.pageHeight),

@@ -27,8 +27,6 @@ const DEFAULT_FIELD = {
 };
 
 const DEFAULT_CERTIFICATE = {
-    name: 'Новый сертификат',
-    kind: 'participant',
     pdfFilePath: '',
     pageWidth: 210,
     pageHeight: 297,
@@ -81,7 +79,7 @@ function toYekaterinburgInput(value) {
 
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
 
-    return `${values.year}-${values.month}-${values.day}T${values.minute ? values.minute : '00'}`;
+    return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
 }
 
 function normalizeCertificate(item) {
@@ -331,7 +329,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
     function removeCertificate() {
         if (!selected) return;
 
-        if (!window.confirm(`Удалить сертификат «${selected.name}» из мероприятия?`)) {
+        if (!window.confirm('Удалить сертификат из мероприятия?')) {
             return;
         }
 
@@ -417,7 +415,6 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
             });
 
             updateCertificate({
-                name: selected.name === 'Новый сертификат' ? file.name.replace(/\.[^.]+$/, '') : selected.name,
 
                 pdfFilePath: uploaded.publicUrl,
                 previewPath: null,
@@ -561,7 +558,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                 <FileText size={17} />
 
                                 <span>
-                                    <strong>{item.name || 'Без названия'}</strong>
+                                    <strong>Шаблон сертификата</strong>
                                     <small>{item.pdfFilePath ? 'Шаблон загружен' : 'Ожидает загрузки'}</small>
                                 </span>
                             </button>
@@ -574,27 +571,10 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                 ) : (
                     <section className="cert-editor__workspace">
                         <div className="cert-editor__top-fields">
-                            <label>
-                                Название сертификата
-                                <input value={selected.name || ''} onChange={(event) => updateCertificate({ name: event.target.value })} maxLength={255} />
-                            </label>
-
-                            <label>
-                                Тип
-                                <select value={selected.kind || 'participant'} onChange={(event) => updateCertificate({ kind: event.target.value })}>
-                                    <option value="participant">Участник</option>
-                                    <option value="speaker">Спикер</option>
-                                    <option value="volunteer">Волонтёр</option>
-                                    <option value="mentor">Наставник</option>
-                                    <option value="winner">Победитель</option>
-                                    <option value="other">Другое</option>
-                                </select>
-                            </label>
-
                             <label className="cert-editor__date">
                                 <span>
                                     <CalendarClock size={15} />
-                                    Начало выдачи (Екатеринбург)
+                                    Начало выдачи
                                 </span>
 
                                 <input
@@ -613,7 +593,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                             <label className="cert-button cert-button--secondary">
                                 <Upload size={16} />
 
-                                {selected.pdfFilePath ? 'Заменить шаблон' : 'Загрузить PDF / JPG / PNG'}
+                                {selected.pdfFilePath ? 'Заменить шаблон' : 'Загрузить шаблон'}
 
                                 <input
                                     type="file"
@@ -748,7 +728,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                 </div>
 
                                 <label className="cert-editor__font-upload">
-                                    Свой шрифт (TTF / OTF)
+                                    Свой шрифт
                                     <input type="file" accept=".ttf,.otf,font/ttf,font/otf" disabled={busy} onChange={(event) => handleFontUpload(event.target.files?.[0])} />
                                 </label>
 
@@ -802,7 +782,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
 
                                 <div className="cert-editor__two-cols">
                                     <label>
-                                        X (%)
+                                        X
                                         <input
                                             type="number"
                                             min="0"
@@ -817,7 +797,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                     </label>
 
                                     <label>
-                                        Y (%)
+                                        Y
                                         <input
                                             type="number"
                                             min="0"
@@ -832,7 +812,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                     </label>
 
                                     <label>
-                                        Ширина (%)
+                                        Ширина
                                         <input
                                             type="number"
                                             min="5"
@@ -847,7 +827,7 @@ export default function CertificatesEditor({ certificates = [], onChange }) {
                                     </label>
 
                                     <label>
-                                        Высота (%)
+                                        Высота
                                         <input
                                             type="number"
                                             min="4"

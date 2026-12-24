@@ -6,3 +6,4 @@ python-dotenv
 gigachat
 pydantic
 python-docx
+openai

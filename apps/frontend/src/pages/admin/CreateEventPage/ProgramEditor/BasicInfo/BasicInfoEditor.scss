@@ -54,7 +54,7 @@
 
             &:focus {
                 border-color: var(--color-primary);
-                box-shadow: 0 0 0 3px rgb(102 56 42 / 12%);
+                box-shadow: none;
             }
 
             &::placeholder {

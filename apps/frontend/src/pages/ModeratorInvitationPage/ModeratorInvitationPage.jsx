@@ -13,7 +13,7 @@ export default function ModeratorInvitationPage() {
     const [loading, setLoading] = useState(false);
     const [user, setUser] = useState(null);
     const [ready, setReady] = useState(false);
-    const [mode, setMode] = useState('register');
+    const [mode, setMode] = useState('choice');
     useEffect(() => {
         let active = true;
         authApi
@@ -132,7 +132,7 @@ export default function ModeratorInvitationPage() {
                 ) : null}
                 {status === 'invalid' ? <div className="moderator-invite__error">{error || 'Приглашение недействительно.'}</div> : null}
                 {status === 'valid' && !ready && <p>Проверяем сессию...</p>}
-                {status === 'valid' && ready && !user && (
+                {status === 'valid' && ready && !user && mode === 'choice' && (
                     <div className="moderator-invite__form">
                         <button
                             type="button"
@@ -142,10 +142,11 @@ export default function ModeratorInvitationPage() {
                                 setError('');
                             }}
                         >
-                            У меня есть аккаунт
+                            Войти
                         </button>
                         <button
                             type="button"
+                            className="moderator-invite__secondary"
                             disabled={loading}
                             onClick={() => {
                                 setMode('register');
@@ -157,7 +158,7 @@ export default function ModeratorInvitationPage() {
                     </div>
                 )}
                 {status === 'valid' && ready && (user || mode === 'login') && (
-                    <form className="moderator-invite__form" onSubmit={accept}>
+                    <form key="login" className="moderator-invite__form" onSubmit={accept}>
                         {user ? (
                             <p>Вы вошли как {user.email || user.firstName}. Назначение будет добавлено этому аккаунту.</p>
                         ) : (
@@ -172,10 +173,16 @@ export default function ModeratorInvitationPage() {
                                 </label>
                             </>
                         )}
-                        <button disabled={loading}>{loading ? 'Подождите...' : user ? 'Принять приглашение' : 'Войти и принять приглашение'}</button>
+                        <button disabled={loading}>{loading ? 'Подождите...' : user ? 'Принять приглашение' : 'Войти'}</button>
+                        {!user && (
+                            <button type="button" className="moderator-invite__secondary" disabled={loading} onClick={() => { setMode('register'); setError(''); }}>
+                                У меня нет аккаунта
+                            </button>
+                        )}
                         {user && (
                             <button
                                 type="button"
+                                className="moderator-invite__secondary"
                                 disabled={loading}
                                 onClick={async () => {
                                     setLoading(true);
@@ -195,13 +202,8 @@ export default function ModeratorInvitationPage() {
                         )}
                     </form>
                 )}
-                {status === 'valid' && error && (
-                    <div className="moderator-invite__error" role="alert">
-                        {error}
-                    </div>
-                )}
                 {status === 'valid' && ready && !user && mode === 'register' ? (
-                    <form onSubmit={submit} className="moderator-invite__form">
+                    <form key="register" onSubmit={submit} className="moderator-invite__form">
                         <label>
                             Фамилия
                             <input name="lastName" required maxLength="100" />
@@ -231,8 +233,16 @@ export default function ModeratorInvitationPage() {
                             <input name="confirmPassword" type="password" minLength="8" maxLength="72" autoComplete="new-password" required />
                         </label>
                         <button disabled={loading}>{loading ? 'Создаём аккаунт...' : 'Зарегистрироваться'}</button>
+                        <button type="button" className="moderator-invite__secondary" disabled={loading} onClick={() => { setMode('login'); setError(''); }}>
+                            У меня есть аккаунт
+                        </button>
                     </form>
                 ) : null}
+                {status === 'valid' && error && (
+                    <div className="moderator-invite__error" role="alert">
+                        {error}
+                    </div>
+                )}
             </section>
         </main>
     );

@@ -156,18 +156,20 @@ export default function QuestionnairesPage() {
     if (selectedQuestionnaire) {
         return (
             <main className="questionnaire-form">
-                <button
-                    type="button"
-                    onClick={() => {
-                        setSelectedQuestionnaire(null);
-                        setAnswers({});
-                        setError('');
-                    }}
-                >
-                    Назад к анкетам
-                </button>
-
-                <h1>{selectedQuestionnaire.title}</h1>
+                <header className="questionnaire-header">
+                    <h1>{selectedQuestionnaire.title}</h1>
+                    <button
+                        type="button"
+                        className="questionnaire-back"
+                        onClick={() => {
+                            setSelectedQuestionnaire(null);
+                            setAnswers({});
+                            setError('');
+                        }}
+                    >
+                        ← Назад к анкетам
+                    </button>
+                </header>
 
                 {selectedQuestionnaire.description && <p>{selectedQuestionnaire.description}</p>}
 

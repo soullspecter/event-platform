@@ -4,22 +4,43 @@ from document_processing.docx_utils import sanitize_filename
 import win32com.client
 
 def convert_via_word(src: Path, dst: Path) -> bool:
-    """Конвертирует .doc в .docx через установленный MS Word."""
+    word = None
+    doc = None
+
     try:
-        word = win32com.client.Dispatch("Word.Application")
-        word.Visible = False
-        word.DisplayAlerts = False
-        
-        try:
-            doc = word.Documents.Open(str(src.absolute()))
-            doc.SaveAs(str(dst.absolute()), FileFormat=16)
-            doc.Close()
-            return True
-        finally:
-            word.Quit()
+        word = win32com.client.DispatchEx("Word.Application")
+        word.DisplayAlerts = 0
+
+        doc = word.Documents.Open(
+            str(src.absolute()),
+            ReadOnly=True,
+            AddToRecentFiles=False,
+            Visible=False,
+        )
+
+        doc.SaveAs(
+            str(dst.absolute()),
+            FileFormat=16,
+        )
+
+        return True
+
     except Exception as e:
         print(f"    [Word] не удалось: {e}")
         return False
+
+    finally:
+        if doc is not None:
+            try:
+                doc.Close(False)
+            except Exception:
+                pass
+
+        if word is not None:
+            try:
+                word.Quit()
+            except Exception:
+                pass
 
 def process_conversion(src_dir: Path, dst_dir: Path):
     """Находит все .doc/.docx в src_dir, конвертирует в .docx и складывает в dst_dir."""

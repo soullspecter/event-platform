@@ -381,3 +381,14 @@
         animation: none;
     }
 }
+
+/* Keep focus inside form fields; override the global offset focus ring. */
+.event-editor {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+    textarea:focus,
+    select:focus {
+        border-color: var(--color-primary);
+        outline: none;
+        box-shadow: none;
+    }
+}

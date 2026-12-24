@@ -151,11 +151,10 @@ function AttendanceDetails({ eventId }) {
                                         <td>
                                             <div className="attendance-page__actions">
                                                 {['present', 'absent'].map((status) => (
-                                                    <button key={status} type="button" disabled={saving !== null || row.attendanceStatus === status} onClick={() => mark(row, status)}>
+                                                    <button key={status} className={`attendance-page__mark attendance-page__mark--${status}`} type="button" disabled={saving !== null || row.attendanceStatus === status} onClick={() => mark(row, status)}>
                                                         {status === 'present' ? 'Явился' : 'Не явился'}
                                                     </button>
                                                 ))}
-                                                {saving === row.registrationId && <span role="status">Сохранение…</span>}
                                             </div>
                                         </td>
                                     </tr>

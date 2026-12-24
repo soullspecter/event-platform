@@ -18,6 +18,21 @@
     &__back { display: inline-block; margin-bottom: 16px; color: inherit; }
     &__filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 15%); gap: 10px; margin: 20px 0 16px; }
     &__filters input, &__filters select { width: 100%; min-width: 0; box-sizing: border-box; }
+    &__filters select {
+        appearance: none;
+        padding-right: 36px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%234f46e5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        background-size: 16px;
+    }
+    input:focus, select:focus { outline: none; box-shadow: none; border-color: var(--color-primary); }
+    button.attendance-page__mark--present { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
+    button.attendance-page__mark--present:hover:not(:disabled) { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
+    button.attendance-page__mark--absent { background: var(--color-background); border-color: var(--color-border); color: var(--color-text-secondary); }
+    button.attendance-page__mark--absent:hover:not(:disabled) { background: var(--color-background); border-color: var(--color-border); color: var(--color-text-secondary); }
+    button.attendance-page__mark:disabled { opacity: 1; cursor: default; }
+    &__mark:focus-visible { outline: 1px solid var(--color-primary); outline-offset: 2px; box-shadow: none; }
     &__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     @media (max-width: 480px) { &__filters { grid-template-columns: 1fr; } }
     &__table { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }

@@ -11,7 +11,8 @@ def filter_table_columns(src: Path, dst: Path) -> None:
     doc = Document(str(src))
 
     if not doc.tables:
-        print("    ⚠ Таблицы не найдены. Файл пропущен.")
+        doc.save(str(dst))
+        print("    Таблицы не найдены. Документ сохранён без изменений.")
         return
 
     total_changed_cells = 0

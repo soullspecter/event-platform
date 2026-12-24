@@ -19,8 +19,6 @@ export function buildEventPayload({ event, programs, commonSchedule }) {
         certificates: (event.certificates || []).map((certificate) => ({
             ...(certificate.templateId ? { templateId: Number(certificate.templateId) } : {}),
 
-            name: certificate.name?.trim() || 'Сертификат',
-            kind: certificate.kind || 'participant',
             pdfFilePath: certificate.pdfFilePath,
             pageWidth: Number(certificate.pageWidth),
             pageHeight: Number(certificate.pageHeight),

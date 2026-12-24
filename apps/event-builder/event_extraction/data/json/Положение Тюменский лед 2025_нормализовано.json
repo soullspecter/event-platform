@@ -1,0 +1,661 @@
+{
+  "projectTitle": "Тюменский лёд",
+  "events": [
+    {
+      "title": "Обеспечение деятельности пункта обогрева посетителей катка",
+      "startDate": "2025-01-01",
+      "endDate": "2025-12-31",
+      "description": "Организация и поддержание работы пункта обогрева для посетителей катков в течение всего сезона.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-03-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-04-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-05-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-06-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-07-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-08-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-09-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-10-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-11-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-12-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Открытие катка «Улетный каток»",
+      "startDate": "2024-12-20",
+      "endDate": "2024-12-20",
+      "description": "Торжественное открытие катка «Улетный каток» для посетителей.",
+      "schedule": [
+        {
+          "itemDate": "2024-12-20",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Открытие катка «Тюмень.Каток»",
+      "startDate": "2024-12-21",
+      "endDate": "2024-12-21",
+      "description": "Торжественное открытие катка «Тюмень.Каток» для посетителей.",
+      "schedule": [
+        {
+          "itemDate": "2024-12-21",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Открытие катка «У моста влюбленных»",
+      "startDate": "2024-12-22",
+      "endDate": "2024-12-22",
+      "description": "Торжественное открытие катка «У моста влюбленных» для посетителей.",
+      "schedule": [
+        {
+          "itemDate": "2024-12-22",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Тюменская улетная ночь – тематическая вечеринка встречи Нового года",
+      "startDate": "2024-12-31",
+      "endDate": "2024-12-31",
+      "description": "Тематическая новогодняя вечеринка на льду с праздничной программой.",
+      "schedule": [
+        {
+          "itemDate": "2024-12-31",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "«Покорители льда» - школа владения коньками для начинающих",
+      "startDate": "2024-12-20",
+      "endDate": "2025-02-26",
+      "description": "Обучающая программа для начинающих по освоению навыков катания на коньках.",
+      "schedule": [
+        {
+          "itemDate": "2024-12-20",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2024-12-21",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2024-12-22",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2024-12-28",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2024-12-29",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-04",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-05",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-08",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-11",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-12",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-19",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-25",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-26",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-02",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-03",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-04",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-05",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-06",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-07",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-08",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-09",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-10",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-11",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-12",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-13",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-14",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-15",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-16",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-17",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-18",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-19",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-20",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-21",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-22",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-23",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-24",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-25",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-26",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "День фигурного катания",
+      "startDate": "2025-01-08",
+      "endDate": "2025-01-08",
+      "description": "Праздничная программа, посвящённая фигурному катанию, с показательными выступлениями.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-08",
+          "startTime": "12:00",
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-08",
+          "startTime": "15:00",
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Фан-катания со звездами Тюменского спорта",
+      "startDate": "2025-01-11",
+      "endDate": "2025-01-25",
+      "description": "Катания на льду с участием известных спортсменов Тюмени.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-11",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-18",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-25",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Программа \"Час чудес\" с дедом Морозом и Снегурочкой",
+      "startDate": "2025-01-02",
+      "endDate": "2025-01-07",
+      "description": "Новогодняя развлекательная программа с участием Деда Мороза и Снегурочки.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-02",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-04",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-06",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-07",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Программа \"А+Б\" со снеговиками Морозграда и розыгрышем призов",
+      "startDate": "2025-01-02",
+      "endDate": "2025-01-06",
+      "description": "Игровая программа со снеговиками и розыгрышем призов для участников.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-02",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-03",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-04",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-06",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Программа \"Эники-Беники\" со снеговиками Морозграда, дедом Морозом и Снегурочкой",
+      "startDate": "2025-01-02",
+      "endDate": "2025-01-06",
+      "description": "Детская игровая программа с участием сказочных персонажей.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-02",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-03",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-04",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-01-06",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Старый Новый год на Улетном катке",
+      "startDate": "2025-01-14",
+      "endDate": "2025-01-14",
+      "description": "Праздничное мероприятие, посвящённое Старому Новому году.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-14",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "День студента на льду",
+      "startDate": "2025-01-25",
+      "endDate": "2025-01-25",
+      "description": "Специальная программа для студентов с конкурсами и развлечениями на льду.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-25",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Любовь на льду",
+      "startDate": "2025-02-14",
+      "endDate": "2025-02-14",
+      "description": "Романтическая программа, приуроченная ко Дню святого Валентина.",
+      "schedule": [
+        {
+          "itemDate": "2025-02-14",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Спецоперация «Лёд»",
+      "startDate": "2025-02-23",
+      "endDate": "2025-02-23",
+      "description": "Тематическое мероприятие, посвящённое Дню защитника Отечества.",
+      "schedule": [
+        {
+          "itemDate": "2025-02-23",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    },
+    {
+      "title": "Детские игровые программы",
+      "startDate": "2025-01-01",
+      "endDate": "2025-12-31",
+      "description": "Регулярные игровые программы для детей, проводимые в течение всего сезона.",
+      "schedule": [
+        {
+          "itemDate": "2025-01-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-02-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-03-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-04-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-05-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-06-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-07-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-08-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-09-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-10-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-11-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        },
+        {
+          "itemDate": "2025-12-01",
+          "startTime": null,
+          "endTime": null,
+          "location": null
+        }
+      ]
+    }
+  ]
+}

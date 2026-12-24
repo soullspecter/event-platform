@@ -56,8 +56,6 @@ exports.certificateTemplateFields = (0, pg_core_1.pgTable)('certificate_template
 exports.certificateTemplates = (0, pg_core_1.pgTable)('certificate_templates', {
     templateId: (0, pg_core_1.integer)('template_id').generatedAlwaysAsIdentity().notNull().primaryKey(),
     eventId: (0, pg_core_1.integer)('event_id').notNull(),
-    kind: (0, pg_core_1.varchar)('kind', { length: 30 }).default("participant").notNull(),
-    name: (0, pg_core_1.varchar)('name', { length: 255 }).notNull(),
     pdfFilePath: (0, pg_core_1.text)('pdf_file_path').notNull(),
     pageWidth: (0, pg_core_1.numeric)('page_width', { precision: 10, scale: 2 }).default(210).notNull(),
     pageHeight: (0, pg_core_1.numeric)('page_height', { precision: 10, scale: 2 }).default(297).notNull(),
@@ -66,7 +64,6 @@ exports.certificateTemplates = (0, pg_core_1.pgTable)('certificate_templates', {
 }, (table) => [
     (0, pg_core_1.unique)('uq_certificate_templates_event_template').on(table.eventId, table.templateId),
     (0, pg_core_1.index)('idx_certificate_templates_event').on(table.eventId),
-    (0, pg_core_1.index)('idx_certificate_templates_kind').on(table.kind),
 ]);
 exports.certificates = (0, pg_core_1.pgTable)('certificates', {
     certificateId: (0, pg_core_1.integer)('certificate_id').generatedAlwaysAsIdentity().notNull().primaryKey(),
@@ -282,4 +279,3 @@ exports.users = (0, pg_core_1.pgTable)('users', {
     (0, pg_core_1.index)('idx_users_names').on(table.lastName, table.firstName),
     (0, pg_core_1.index)('idx_users_role').on(table.roleId),
 ]);
-//# sourceMappingURL=index.js.map

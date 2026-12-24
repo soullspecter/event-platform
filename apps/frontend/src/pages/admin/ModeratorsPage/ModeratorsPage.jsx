@@ -271,7 +271,6 @@ export default function ModeratorsPage() {
                         {invitation && (
                             <div className="moderators-page__password">
                                 <strong>{invitation.title}</strong>
-                                <p>Срок ссылки: {dateTime(invitation.expiresAt)} (ЕКБ)</p>
                                 <div className="moderators-page__password-value">
                                     <code className="moderators-page__invite-url">{invitation.url}</code>
                                     <button type="button" onClick={copy}>

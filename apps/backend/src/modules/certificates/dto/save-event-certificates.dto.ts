@@ -55,13 +55,6 @@ export class SaveCertificateTemplateDto {
     @IsOptional() @IsInt() @Min(1)
     templateId?: number;
 
-    @IsString() @MinLength(1) @MaxLength(255)
-    name: string;
-
-    @IsOptional()
-    @IsIn(['participant', 'speaker', 'volunteer', 'mentor', 'winner', 'other'])
-    kind?: string;
-
     @IsString() @MinLength(1) @MaxLength(2048)
     pdfFilePath: string;
 

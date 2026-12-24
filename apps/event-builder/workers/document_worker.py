@@ -7,7 +7,7 @@ from document_processing.normalizer import process_normalization
 from document_processing.exporter import process_markdown_export
 from document_processing.table_processing import process_column_filter
 
-from event_extraction.extraction.event_extractor import extract_event
+from event_extraction.router import route_document
 
 
 def process_document(filename: str, content: bytes, locations: list[dict]) -> dict:
@@ -62,7 +62,7 @@ def process_document(filename: str, content: bytes, locations: list[dict]) -> di
             encoding="utf-8"
         )
 
-        return extract_event(markdown, locations)
+        return route_document(markdown, locations)
 
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

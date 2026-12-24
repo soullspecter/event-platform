@@ -139,7 +139,7 @@
 
     &__top-fields {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(150px, 0.6fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 14px;
 
         label {
@@ -328,6 +328,23 @@
     &__font-upload input {
         padding: 6px !important;
         font-size: 11px !important;
+
+        &::file-selector-button {
+            margin-right: 8px;
+            padding: 8px 12px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            background: var(--color-primary-soft);
+            color: var(--color-primary);
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        &:disabled::file-selector-button {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
     }
 
     &__checkbox {
@@ -435,4 +452,8 @@
             grid-column: auto;
         }
     }
+}
+
+.cert-button input[type="file"][hidden] {
+    display: none !important;
 }

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from event_extraction.extraction.event_extractor import extract_event
+from event_extraction.router import route_document
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -11,7 +11,7 @@ OUTPUT_DIR = BASE_DIR / "data" / "json"
 def process_file(input_path: Path, locations: list[dict]) -> Path:
     markdown = input_path.read_text(encoding="utf-8")
 
-    result = extract_event(markdown, locations)
+    result = route_document(markdown, locations)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
